@@ -73,18 +73,34 @@
       "strategy_type": "relative_strength"
     },
     {
-      "name": "行业轮动(高频三因子)",
-      "total_return": 82.72,
-      "annual_return": 8.74,
-      "max_drawdown": -52.03,
-      "sharpe": 0.388,
-      "calmar": 0.168,
-      "win_rate": 48.51,
-      "volatility": 23.58,
-      "start_date": "2019-06-12",
+      "name": "行业轮动3.0(三象限分域)",
+      "total_return": -18.65,
+      "annual_return": -3.83,
+      "max_drawdown": -47.46,
+      "sharpe": -0.178,
+      "calmar": -0.081,
+      "win_rate": 49.06,
+      "volatility": 20.91,
+      "start_date": "2021-06-01",
       "end_date": "2026-11-27",
-      "trading_days": 1812,
-      "strategy_type": "industry_rotation_v2"
+      "trading_days": 1333,
+      "strategy_type": "industry_rotation_v2",
+      "description": "三象限分域（轮动速度×集中度），月频持有6只等权，高集中象限叠加拥挤度筛选"
+    },
+    {
+      "name": "价值成长轮动策略2",
+      "total_return": 299.49,
+      "annual_return": 19.97,
+      "max_drawdown": -32.93,
+      "sharpe": 0.777,
+      "calmar": 0.606,
+      "win_rate": 51.41,
+      "volatility": 24.79,
+      "start_date": "2019-01-02",
+      "end_date": "2026-11-27",
+      "trading_days": 1917,
+      "strategy_type": "value_growth_rotation_2",
+      "description": "创业板指/中证红利比值轮动：上穿0.62持红利、下穿0.40持创业板，带内保持"
     }
   ],
   "data_range": {
@@ -94,5 +110,6 @@
   },
   "rebalance_freq": "周频（每周五）",
   "momentum_lookback": "4周",
-  "transaction_cost": "0.1%"
+  "transaction_cost": "0.1%",
+  "strategy_count": 5
 }

@@ -30,6 +30,7 @@ STRATEGY_DIR = os.path.join(DATA_DIR, 'strategies')
 STRATEGY_KEYS = [
     'momentum', 'equal_weight', 'relative_strength',
     'industry_rotation_v2', 'no_industry', 'multi_asset',
+    'value_growth_rotation_2',
 ]
 
 # 窗口定义：(键, 显示名, 交易日数, 自然日数)

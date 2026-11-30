@@ -97,7 +97,7 @@ def check_rebalance_and_notify(prices, positions_dict, all_metrics):
     lines.append("**各策略最新持仓**:")
     lines.append("")
 
-    for name, stype, _ in [('动量轮动', 'momentum', None), ('等权再平衡', 'equal_weight', None), ('相对强弱动态配比', 'relative_strength', None), ('行业轮动(高频)', 'industry_rotation_v2', None), ('无行业轮动(小白兔)', 'no_industry', None), ('多元配置(风险平价)', 'multi_asset', None)]:
+    for name, stype, _ in [('动量轮动', 'momentum', None), ('等权再平衡', 'equal_weight', None), ('相对强弱动态配比', 'relative_strength', None), ('行业轮动3.0(三象限)', 'industry_rotation_v2', None), ('价值成长轮动2', 'value_growth_rotation_2', None), ('无行业轮动(小白兔)', 'no_industry', None), ('多元配置(风险平价)', 'multi_asset', None)]:
         positions = positions_dict.get(stype)
         if positions is not None and len(positions) > 0:
             latest_pos = positions.iloc[-1]
@@ -202,20 +202,20 @@ def main():
             json.dump(jdata, f, ensure_ascii=False)
         print(f"    -> 已更新: {path}")
 
-    # 3.5 行业轮动2号策略（高频三因子）
-    print("\n  计算行业轮动2号(高频三因子)...")
+    # 3.5 行业轮动3.0（三象限分域：轮动速度 × 集中度，月频持6只）
+    print("\n  计算行业轮动3.0(三象限分域)...")
     try:
         v2_etf_data = industry_rotation_v2.fetch_all_etf_data()
         if len(v2_etf_data) >= 5:
             v2_returns, v2_positions, v2_prices, v2_holdings = industry_rotation_v2.backtest_industry_rotation_v2(v2_etf_data)
-            v2_metrics = industry_rotation_v2.calc_metrics(v2_returns, '行业轮动(高频三因子)')
+            v2_metrics = industry_rotation_v2.calc_metrics(v2_returns, '行业轮动3.0(三象限分域)')
             v2_metrics['strategy_type'] = 'industry_rotation_v2'
             all_metrics.append(v2_metrics)
             all_positions['industry_rotation_v2'] = v2_positions
             industry_rotation_v2.save_strategy_json(v2_returns, v2_positions, v2_holdings, v2_metrics)
             print(f"    -> 已更新: industry_rotation_v2.json")
     except Exception as e:
-        print(f"    行业轮动2号更新失败: {e}")
+        print(f"    行业轮动3.0更新失败: {e}")
 
     # 3.58 无行业轮动策略（小白兔 - 28只ETF，动量+趋势破坏风控）
     print("\n  计算无行业轮动(小白兔)...")
@@ -258,6 +258,23 @@ def main():
                 with open(path, 'w', encoding='utf-8') as f:
                     json.dump(jdata, f, ensure_ascii=False)
                 print(f"  -> {path}")
+
+    # 4.5 挂载「价值成长轮动策略2」静态回测快照
+    # 该策略由独立回测程序（index_prices.csv，日频比值轮动）生成，不在每日腾讯行情更新链路内。
+    # 这里只把它的 metrics 挂进 summary，避免每日更新后总览卡片与对比表丢失该策略。
+    vg_path = os.path.join(STRATEGY_DIR, 'value_growth_rotation_2.json')
+    if os.path.exists(vg_path):
+        try:
+            with open(vg_path, 'r', encoding='utf-8') as f:
+                vg = json.load(f)
+            vm = dict(vg.get('metrics', {}))
+            vm['strategy_type'] = 'value_growth_rotation_2'
+            if not any(m.get('strategy_type') == 'value_growth_rotation_2' for m in all_metrics):
+                all_metrics.append(vm)
+            print(f"  -> 已挂载静态策略: 价值成长轮动策略2 "
+                  f"({vm.get('start_date')} ~ {vm.get('end_date')}，未纳入日更)")
+        except Exception as e:
+            print(f"    价值成长轮动策略2 挂载失败: {e}")
 
     # 5. 更新summary
     summary = {

@@ -318,7 +318,7 @@ tbody tr:hover { background: var(--bg-hover); }
     <div class="logo">志胜投资策略</div>
     <div class="header-info">
       <span><span class="update-dot"></span>数据更新：<span id="updateTime">--</span></span>
-      <span>6大ETF量化策略 · 日频自动更新</span>
+      <span>7大ETF量化策略 · 日频自动更新</span>
     </div>
   </div>
   <div class="nav header-inner" style="margin-top:8px;">
@@ -335,10 +335,11 @@ tbody tr:hover { background: var(--bg-hover); }
   <div class="section active" id="section-overview">
     <div class="card">
       <div class="card-title">投资策略概览</div>
-      <div class="card-subtitle">6大策略体系：价值/成长轮动 · 行业轮动 · 无行业全ETF轮动 · 多元资产配置</div>
+      <div class="card-subtitle">7大策略体系：价值/成长比值轮动 · 行业三象限轮动 · 无行业全ETF轮动 · 多元资产配置</div>
       <div class="note">
-        ℹ️ 回测区间：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频/信号触发/月频） ｜ 数据源：腾讯行情<br>
-        对比基准：中证A500(000922) + 标普500(us.INX，海外基准)
+        ℹ️ 数据更新：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频 / 月频 / 日频信号 / 信号触发） ｜ 数据源：腾讯行情<br>
+        对比基准：中证A500(000922) + 标普500(us.INX，海外基准)<br>
+        <span style="color:#f59e0b;">⚠️ 各策略回测起点不同（受标的成立时间与信号预热期限制），净值对比图中不同起点的曲线不可直接比较绝对水平，请以各自详情页标注的区间为准。</span>
       </div>
     </div>
     <div class="strategy-grid" id="strategyCards">
@@ -393,7 +394,7 @@ tbody tr:hover { background: var(--bg-hover); }
       <div class="card-title">关于本站</div>
       <div style="line-height:1.8; color:var(--text-secondary); font-size:14px;">
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">志胜投资策略</strong> 是个人投资策略研究展示平台，聚焦A股ETF量化策略。</p>
-        <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">当前策略体系：</strong>基于价值ETF(512040)与成长ETF(159259)的风格轮动策略，包含动量轮动、等权再平衡、相对强弱动态配比三个子策略。</p>
+        <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">当前策略体系：</strong>共 7 个策略 —— 基于价值ETF(512040)与成长ETF(159259)的风格轮动（动量轮动、等权再平衡、相对强弱动态配比）、创业板指/中证红利比值轮动（价值成长轮动策略2）、行业三象限分域轮动（行业轮动3.0）、无行业全ETF轮动、多元资产风险平价配置。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">数据更新：</strong>净值数据每个交易日收盘后自动更新（GitHub Actions定时任务）。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">对比基准：</strong></p>
         <ul style="margin-left:20px; margin-bottom:12px;">
@@ -441,11 +442,21 @@ const STRATEGY_META = {
 <p><b>适用场景：</b>适合风格轮动明显但节奏难把握的行情，攻守兼备。</p>
 <p><b>风险特征：</b>回撤介于等权与动量满仓之间，胜率较高但弹性不足。</p>` },
   'industry_rotation_v2': {
-    name: '行业轮动(高频三因子)', desc: '三因子周频轮动，前2名集中满仓，12只行业ETF', color: '#f97316',
-    full: `<p><b>策略原理：</b>A股行业轮动策略升级版。在12只核心行业ETF（消费、医药、科技、金融、军工等）池内，综合三个因子打分：①4周动量 ②量价背离度 ③波动率调整收益，每周选出综合得分前2的行业。</p>
-<p><b>调仓规则：</b>周频轮动，前2名按70%/30%配比集中持仓，带换仓缓冲带防止排名微变导致的频繁切换。</p>
-<p><b>适用场景：</b>A股结构性行情（板块快速轮动期）收益弹性大；普涨普跌市里因子区分度下降。</p>
-<p><b>风险特征：</b>行业集中度高，单一行业崩塌时回撤较深，依赖缓冲带与止损纪律控制磨损。</p>` },
+    name: '行业轮动3.0(三象限分域)', desc: '轮动速度×集中度三象限分域，月频持有6只等权，高集中象限叠加拥挤度筛选', color: '#f97316',
+    full: `<p><b>策略来源：</b>依据中金公司《行业轮动系列（6）：轮动速度×集中度三象限分域的行业轮动3.0模型》（报告 2026-11-09，公众号原文 2026-11-12）。</p>
+<p><b>分域框架（三象限）：</b>①<b>轮动速度</b>——相邻两个月的月频行业收益排名变动绝对值之和，做 12 个月滚动均值平滑，以过去 5 年（60 个月）滚动均值为阈值，高于阈值记「快轮动」；②<b>集中度</b>——成交额前三行业占比、以及各行业收益平移为非负后前三行业占比，两者各取滚动 5 年分位数后等权合成，再做 3 个月移动平均，平滑值不低于过去 60 个月 80% 分位即记「高集中」；③两者交叉得到「高集中 / 慢轮动-低集中 / 快轮动-低集中」三类市场状态。</p>
+<p><b>各象限的因子组织：</b>慢轮动与高集中象限侧重大类内等权→大类间等权的复合打分（本站以趋势、资金关注、低波动三类量价代理实现）；快轮动-低集中象限信号衰减快，改为「负面筛选＋量价正向排序」的精简规则，先剔除下行风险最高的行业，再按短期量价得分排序。</p>
+<p><b>高集中象限的拥挤度风控：</b>以交易结构、交易活跃度、收益波动三类指标等权合成连续拥挤得分（各指标先取滚动一年分位数），得分不低于 0.95 的行业从候选中剔除后再取前 6，用于回避主线抱团瓦解的回撤。</p>
+<p><b>交易参数（照搬研报）：</b>持有 6 个标的、等权配置、月度调仓；每月最后一个交易日收盘后生成信号，次月首个交易日收盘成交；单边交易费率千分之一。</p>
+<p style="color:#f59e0b;"><b>重要局限（务必先读）：</b>本站是<b>基于研报框架的公开数据近似实现，不是研报原模型复现</b>。研报标的为 30 个中信一级行业指数、因子池为 146 个月频个股因子（Wind 数据），本站无此数据，改以 12 只行业/宽基 ETF 为标的池、以公开行情可计算的量价指标为代理因子；研报的成长、盈利质量、资金流、调研、高频拥挤度等因子与图表中的完整因子名单未能获取，故未纳入。因样本仅自 2019 年起，研报的 5 年 / 60 个月滚动窗口以「扩展窗口、最短 24 个月」近似。本站净值与指标均为自身回测结果，<b>不引用研报的任何业绩数字</b>。当前样本期（2021-06 起）为 A 股下行区间，本近似实现与 12 只等权基准表现接近且略低，说明量价代理无法复现研报基本面因子的超额，请勿据此认为研报模型失效或有效。</p>
+<p><b>风险特征：</b>行业集中度高（6 只等权），单一主线反转时回撤较深；拥挤度筛选只在高集中象限启用，低集中状态下高拥挤往往伴随动量延续，剔除反而容易踏空。</p>` },
+  'value_growth_rotation_2': {
+    name: '价值成长轮动策略2', desc: '创业板指/中证红利比值轮动，上穿0.62持红利、下穿0.40持创业板', color: '#06b6d4',
+    full: `<p><b>策略原理：</b>以创业板指与中证红利指数的点位比值 R 作为风格轮动信号。R 上穿 0.62 时切换持有中证红利（价值端），下穿 0.40 时切换持有创业板指（成长端），介于 0.40 与 0.62 之间时保持当前持仓不动。</p>
+<p><b>规则的实质：</b>这是一个双阈值迟滞带（hysteresis）状态机——只有「穿越」才换仓，带内与带外同侧停留都不动作，因此能显著抑制比值在阈值附近反复穿越造成的来回打脸。</p>
+<p><b>执行口径：</b>日频。每交易日收盘后计算一次比值并判定，信号日 T、T+1 生效；比值按 6 位小数量化后比较，端点归入穿越判定（保持区为严格开区间 0.40~0.62）；初始持仓默认中证红利；两条指数腿必须同一数据源、同一时点，任一腿缺失则该日不产生信号、不改持仓。</p>
+<p><b>回测口径：</b>2019-01-02 起，初始资金 100 万元，起点归一化为 1.00；单次全仓切换按卖出+买入两侧计提成本。</p>
+<p style="color:#f59e0b;"><b>局限与警报：</b>阈值 0.40 / 0.62 是在已知该段历史之后给定的，存在参数选择与前视偏差；回测起点比值已位于下轨之下时不会触发「下穿」，结果对起点与初始持仓敏感；指数本身不可交易，落地需映射 ETF 并承担跟踪误差与折溢价；中证红利成分股集中除息会机械压低分母、抬高比值，可能误触发上穿。本策略为阶段性回测快照，未纳入每日自动更新。</p>` },
   'no_industry': {
     name: '无行业ETF轮动(小白兔)', desc: '25日动量+五层风控，28只跨资产ETF，信号触发调仓', color: '#8b5cf6',
     full: `<p><b>策略原理：</b>复刻微信小程序"量化小白兔"的无行业轮动策略。在28只跨资产ETF池（商品/国际/港股/A股指数/债券）中，用<b>25日加权线性回归斜率×R²</b>计算趋势稳定性得分，近端权重更高，捕捉"涨得稳"的标的而非"涨得猛"的标的。</p>
@@ -493,6 +504,29 @@ async function loadAllData() {
 }
 
 // ============================================================
+// 统一策略列表
+// 以 STRATEGY_META 为准枚举策略；指标优先取 summary 登记项，
+// 缺失则回退到该策略 JSON 自带的 metrics。避免「有数据、有 META，
+// 但 summary 未登记 → 总览卡片/详情/对比表看不到」的死角。
+// ============================================================
+function strategyList() {
+  const fromSummary = (SUMMARY && Array.isArray(SUMMARY.strategies)) ? SUMMARY.strategies : [];
+  const byType = {};
+  fromSummary.forEach(s => { byType[s.strategy_type] = s; });
+  const out = [];
+  for (const k of Object.keys(STRATEGY_META)) {
+    if (byType[k]) { out.push(byType[k]); continue; }
+    const d = STRATEGY_DATA[k];
+    if (d && d.metrics) {
+      const m = Object.assign({}, d.metrics);
+      m.strategy_type = k;
+      out.push(m);
+    }
+  }
+  return out;
+}
+
+// ============================================================
 // 渲染：总览
 // ============================================================
 function renderOverview() {
@@ -505,7 +539,8 @@ function renderOverview() {
   const container = document.getElementById('strategyCards');
   container.innerHTML = '';
 
-  for (const s of SUMMARY.strategies) {
+  const strategies = strategyList();
+  for (const s of strategies) {
     const meta = STRATEGY_META[s.strategy_type] || {};
     const card = document.createElement('div');
     card.className = 'card';
@@ -557,7 +592,7 @@ function renderOverview() {
 
   // 渲染迷你图
   setTimeout(() => {
-    for (const s of SUMMARY.strategies) {
+    for (const s of strategies) {
       renderMiniChart(s.strategy_type);
     }
   }, 100);
@@ -624,7 +659,7 @@ function renderAllDetails() {
   const body = document.getElementById('detailBody');
   if (!body) return;
   let html = '';
-  for (const s of (SUMMARY ? SUMMARY.strategies : [])) {
+  for (const s of strategyList()) {
     const stype = s.strategy_type;
     const data = STRATEGY_DATA[stype];
     if (!data) continue;
@@ -632,7 +667,11 @@ function renderAllDetails() {
     const m = data.metrics;
     const retClass = m.total_return >= 0 ? 'pos' : 'neg';
     const ddClass = m.max_drawdown >= 0 ? 'pos' : 'neg';
-    const freq = stype === 'no_industry' ? '信号触发调仓' : (stype === 'multi_asset' ? '月频再平衡' : (stype.includes('industry') ? '周频轮动' : '周频调仓'));
+    const freqMap = {
+      no_industry: '信号触发调仓', multi_asset: '月频再平衡',
+      industry_rotation_v2: '月频轮动', value_growth_rotation_2: '日频信号 / T+1'
+    };
+    const freq = freqMap[stype] || (stype.includes('industry') ? '周频轮动' : '周频调仓');
 
     html += `
     <div class="card" id="detail-${stype}" style="border-top:3px solid ${meta.color};">
@@ -669,7 +708,7 @@ function renderAllDetails() {
   const sec = document.getElementById('section-detail');
   if (sec && sec.classList.contains('active')) {
     setTimeout(() => {
-      for (const s of SUMMARY.strategies) {
+      for (const s of strategyList()) {
         if (STRATEGY_DATA[s.strategy_type]) renderDetailCharts(s.strategy_type);
       }
     }, 60);
@@ -834,7 +873,7 @@ function renderReturnsMatrix() {
     <div class="rm-note">
       <b>阅读说明</b><br>
       • 每格上行＝<b>实际收益</b>，括号内为对应<b>实际年化</b>（几何年化换算），底部小字为窗口实际交易日数<br>
-      • 右侧金色两列＝<b>全样本回测</b>结果（策略在全部可用历史2016年至今的表现），作为策略设计能力参照<br>
+      • 右侧金色两列＝<b>全样本回测</b>结果（各策略在<b>各自可用历史区间</b>内的表现，起点受标的成立时间与信号预热期限制，区间不一致，横向比较仅作设计能力参照）<br>
       • 短窗口（不足20个交易日）不显示年化——1日收益折算成年化会被极度放大（如+2.2%→25948%），无参考意义<br>
       • <span style="color:var(--text-muted);">灰色"数据不足"</span>＝策略真实运行时长尚未覆盖该窗口<br>
       • 数据更新于 ${RETURNS_MATRIX.update_time || '--'}
@@ -895,7 +934,7 @@ function renderCompare() {
   });
 
   // 对比表格
-  const tableData = SUMMARY.strategies.map(s => {
+  const tableData = strategyList().map(s => {
     const meta = STRATEGY_META[s.strategy_type];
     return `
       <tr>
