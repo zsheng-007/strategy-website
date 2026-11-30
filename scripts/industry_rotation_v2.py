@@ -699,13 +699,22 @@ def save_strategy_json(returns, positions, holdings_log, metrics, regime_log=Non
     nav = calc_nav(returns)
     dates = returns.dates
     nav_norm = [v / nav[0] for v in nav] if nav else []
+    from metrics_from_nav import compute_from_nav, METRICS_BASIS
+    metrics = compute_from_nav(nav_norm, dates, STRATEGY_NAME, STRATEGY_TYPE, extra=metrics)
     current = holdings_log[-1] if holdings_log else {}
+    # 月频调仓：current_holding 的日期对齐到最后一个净值日，并保留调仓日
+    if current and current.get('date') and dates and current['date'] != dates[-1]:
+        current = dict(current)
+        current['rebalance_date'] = current['date']
+        current['date'] = dates[-1]
+        current['note'] = '月频调仓，持仓自上个调仓日延续至今'
     if regime_log is None:
         regime_log = getattr(positions, 'regime_log', [])
     data = {
         'strategy_name': STRATEGY_NAME,
         'strategy_type': STRATEGY_TYPE,
         'metrics': metrics,
+        'metrics_basis': METRICS_BASIS,
         'current_holding': current,
         'etf_pool': {k: v['name'] for k, v in INDUSTRY_ETF_POOL.items()},
         'nav': [{'date': d, 'nav': round(float(v), 4)}

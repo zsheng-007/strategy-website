@@ -2,7 +2,7 @@
 """
 志胜投资策略 - 数据获取与回测引擎
 标的: 价值ETF(512040) + 成长ETF(159259)
-基准: 中证A500(000922) + 中证500(000002,作为偏股混合指数885001的替代)
+基准: 中证红利(000922) + 标普500(us.INX)；000922 曾误标为中证A500，已更正
 数据源: 腾讯行情API
 调仓频率: 周频（每周五）
 """
@@ -43,7 +43,8 @@ ETF_CONFIG = {
 }
 
 BENCHMARK_CONFIG = {
-    '000922': {'name': '中证A500', 'market': 'sh', 'file': 'a500'},
+    # 000922 = 中证红利。中证A500 代码为 000510（2024 年才发布），旧版误标已更正。
+    '000922': {'name': '中证红利', 'market': 'sh', 'file': 'csi_dividend'},
     'us.INX': {'name': '标普500', 'market': 'us', 'file': 'sp500'},
 }
 
@@ -434,13 +435,22 @@ def strategy_to_json(nav, name, stype, metrics, positions=None, etf_names=None):
 
     etf_names: {code: 显示名} 映射，提供时 current_holding 用可读名，
                否则直接用code。前端 fmtCurrentHolding 兼容两种格式。
+
+    重要：metrics 一律由「将要写进 JSON 的 nav」反算，保证卡片数字与曲线
+    终点完全一致（旧版 calc_metrics 用完整收益率序列，而 nav/nav[0] 会丢掉
+    首日收益，两者不一致）。
     """
+    from metrics_from_nav import compute_from_nav, METRICS_BASIS
     nav_norm = nav / nav.iloc[0]
+    vals = [float(v) for v in nav_norm.values]
+    dates = [d.strftime('%Y-%m-%d') for d in nav_norm.index]
+    metrics = compute_from_nav(vals, dates, name, stype, extra=metrics)
 
     data = {
         'strategy_name': name,
         'strategy_type': stype,
         'metrics': metrics,
+        'metrics_basis': METRICS_BASIS,
         'nav': [
             {
                 'date': d.strftime('%Y-%m-%d'),
@@ -479,7 +489,7 @@ def strategy_to_json(nav, name, stype, metrics, positions=None, etf_names=None):
 def benchmark_to_json(series, name, code):
     """基准指数转JSON"""
     nav_norm = series / series.iloc[0]
-    return {
+    out = {
         'name': name,
         'code': code,
         'nav': [
@@ -487,6 +497,13 @@ def benchmark_to_json(series, name, code):
             for d, v in nav_norm.items()
         ],
     }
+    # 标普500 被对齐到 A 股交易日历（美股休市日沿用前收），需显式标注，
+    # 否则读者会误以为这些日期都是美股真实交易日。
+    if code == 'us.INX':
+        out['calendar'] = 'A股交易日历（前值填充）'
+        out['note'] = ('标普500(us.INX)按A股交易日历对齐后落盘，美股休市日沿用前一收盘净值；'
+                       '仅作跨市场走势参照，不代表美股真实交易日序列。')
+    return out
 
 
 # ============================================================
@@ -570,7 +587,8 @@ def main():
         'update_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'etfs': {k: {kk: vv for kk, vv in v.items()} for k, v in ETF_CONFIG.items()},
         'benchmarks': {k: {kk: vv for kk, vv in v.items()} for k, v in BENCHMARK_CONFIG.items()},
-        'benchmark_note': '偏股混合基金指数885001为Wind独家编制，免费数据源无法获取，改用标普500指数(us.INX)作为海外基准',
+        'benchmark_note': ('偏股混合基金指数885001为Wind独家编制，免费数据源无法获取，改用标普500(us.INX)作为海外基准；'
+                           'A股基准000922实为中证红利（中证A500代码为000510），旧版误标已更正'),
         'strategies': kept + all_metrics,
         'data_range': {
             'start': prices.index[0].strftime('%Y-%m-%d'),

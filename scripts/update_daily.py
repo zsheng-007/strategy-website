@@ -313,7 +313,8 @@ def main():
         'update_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'etfs': {k: {kk: vv for kk, vv in v.items()} for k, v in ETF_CONFIG.items()},
         'benchmarks': {k: {kk: vv for kk, vv in v.items()} for k, v in BENCHMARK_CONFIG.items()},
-        'benchmark_note': '偏股混合基金指数885001为Wind独家编制，免费数据源无法获取，改用标普500指数(us.INX)作为海外基准',
+        'benchmark_note': ('偏股混合基金指数885001为Wind独家编制，免费数据源无法获取，改用标普500(us.INX)作为海外基准；'
+                           'A股基准000922实为中证红利（中证A500代码为000510），旧版误标已更正'),
         'strategies': all_metrics,
         'data_range': {
             'start': prices.index[0].strftime('%Y-%m-%d'),
@@ -331,14 +332,15 @@ def main():
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
 
-    # 6. 生成多窗口收益统计矩阵
-    print("\n=== 生成多窗口收益统计矩阵 ===")
+    # 6. 一致性收口：指标一律由 nav 反算、矩阵由 nav 重建、summary 登记全部策略
+    #    （替代旧版单独跑 returns_matrix.build_matrix()，避免指标与图线口径漂移）
+    print("\n=== 数据一致性收口（指标/矩阵/汇总由净值反算） ===")
     try:
-        import returns_matrix
-        returns_matrix.build_matrix()
+        import reconcile_metrics
+        reconcile_metrics.run(write=True)
     except Exception as e:
-        record_failure('收益矩阵', e)
-        # 矩阵失败也要留痕：重写一次 summary，把新告警同步进去
+        record_failure('数据一致性收口', e)
+        # 收口失败也要留痕：重写一次 summary，把新告警同步进去
         summary['update_warnings'] = UPDATE_WARNINGS
         summary['update_warnings_count'] = len(UPDATE_WARNINGS)
         with open(path, 'w', encoding='utf-8') as f:

@@ -501,6 +501,11 @@ def save_strategy_json(returns, positions, holdings_log, metrics):
     """保存策略净值JSON"""
     nav = calc_nav(returns)
     nav_norm = nav / nav.iloc[0]
+    from metrics_from_nav import compute_from_nav, METRICS_BASIS
+    metrics = compute_from_nav(
+        [float(v) for v in nav_norm.values],
+        [d.strftime('%Y-%m-%d') for d in nav_norm.index],
+        '多元配置(风险平价)', 'multi_asset', extra=metrics)
 
     current_holding = holdings_log[-1] if holdings_log else {}
 
@@ -508,6 +513,7 @@ def save_strategy_json(returns, positions, holdings_log, metrics):
         'strategy_name': '多元配置(风险平价)',
         'strategy_type': 'multi_asset',
         'metrics': metrics,
+        'metrics_basis': METRICS_BASIS,
         'current_holding': current_holding,
         'etf_pool': {k: {'name': v['name'], 'region': v['region']} for k, v in GLOBAL_ETF_POOL.items()},
         'nav': [

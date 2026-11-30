@@ -26,8 +26,14 @@
 - **纯标准库实现**：不依赖 pandas/numpy/requests，本地与 GitHub Actions 均可直接运行。
 
 ### 对比基准
-- **中证A500指数(000922)** — A股核心资产整体表现
+- **中证红利指数(000922)** — A股高股息风格基准。注：本站早期把 000922 误标为「中证A500」，实际 **000922 是中证红利**，中证A500 代码为 **000510** 且 2024 年才发布，不可能有 2016 年至今的数据。已保留真实数据并更正名称/文件名（`csi_dividend.json`）。
 - **标普500(us.INX)** — 海外基准（偏股混合基金指数885001为Wind独家编制，免费数据源无法获取）
+
+### 指标口径（2026-11-30 统一）
+所有展示指标由 `data/strategies/*.json` 的 `nav` 净值序列反算，图线与数字共用同一序列，见 `scripts/metrics_from_nav.py`：
+`n = len(nav)-1` 个日收益；年化 `(1+总收益)^(252/n)-1`；夏普 `sqrt(252)·mean(r-rf)/std(r,ddof=1)`（rf=2%/252）；`trading_days = n`（收益样本数），`sample_days = len(nav)`（净值覆盖交易日数）。
+`scripts/reconcile_metrics.py` 为幂等修复器，`scripts/audit_data.py --strict` 为一致性校验；日更脚本末尾会自动调用收口。
+旧的 `nav/nav[0]` 归一化会丢掉首日收益，导致卡片与曲线终点不一致（行业轮动3.0 曾差 0.08pp），已修正。
 
 ## 数据更新
 
@@ -47,11 +53,15 @@ strategy-website/
 │   │   ├── equal_weight.json   # 等权再平衡净值数据
 │   │   └── relative_strength.json  # 相对强弱策略净值数据
 │   └── benchmarks/
-│       ├── a500.json           # 中证A500净值
-│       └── csi500.json         # 中证500净值
+│       ├── csi_dividend.json   # 中证红利(000922)净值（原名 a500.json，误标已更正）
+│       ├── sp500.json          # 标普500净值
+│       └── csi500.json         # 中证500净值（历史遗留，当前页面未加载）
 ├── scripts/
 │   ├── backtest.py             # 回测引擎
-│   └── update_daily.py         # 日频更新脚本
+│   ├── update_daily.py         # 日频更新脚本
+│   ├── metrics_from_nav.py     # 指标唯一口径
+│   ├── reconcile_metrics.py    # 数据一致性收口（幂等）
+│   └── audit_data.py           # 一致性审计（--strict）
 ├── .github/workflows/
 │   └── daily_update.yml        # GitHub Actions定时任务
 └── README.md

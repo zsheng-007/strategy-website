@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-11-30 17:17:09",
+  "update_time": "2026-11-30 18:54:42",
   "windows": [
     {
       "key": "d1",
@@ -86,7 +86,9 @@
           "total_return": null,
           "annual_return": null,
           "trading_days": 0,
-          "sufficient": false
+          "sufficient": false,
+          "start_date": null,
+          "end_date": null
         }
       },
       "stale_days": 0,
@@ -104,7 +106,7 @@
         "end_date": "2026-11-27",
         "trading_days": 301,
         "max_drawdown": -34.26,
-        "sharpe": 0.033
+        "sharpe": 0.034
       },
       "windows": {
         "d1": {
@@ -151,7 +153,9 @@
           "total_return": null,
           "annual_return": null,
           "trading_days": 0,
-          "sufficient": false
+          "sufficient": false,
+          "start_date": null,
+          "end_date": null
         }
       },
       "stale_days": 0,
@@ -169,7 +173,7 @@
         "end_date": "2026-11-27",
         "trading_days": 301,
         "max_drawdown": -42.56,
-        "sharpe": 0.033
+        "sharpe": 0.034
       },
       "windows": {
         "d1": {
@@ -216,7 +220,9 @@
           "total_return": null,
           "annual_return": null,
           "trading_days": 0,
-          "sufficient": false
+          "sufficient": false,
+          "start_date": null,
+          "end_date": null
         }
       },
       "stale_days": 0,
@@ -234,7 +240,7 @@
         "end_date": "2026-11-27",
         "trading_days": 1332,
         "max_drawdown": -47.46,
-        "sharpe": -0.178
+        "sharpe": -0.177
       },
       "windows": {
         "d1": {
@@ -301,7 +307,7 @@
         "end_date": "2026-11-19",
         "trading_days": 510,
         "max_drawdown": -16.81,
-        "sharpe": 0.276
+        "sharpe": 0.277
       },
       "windows": {
         "d1": {
@@ -348,7 +354,9 @@
           "total_return": null,
           "annual_return": null,
           "trading_days": 0,
-          "sufficient": false
+          "sufficient": false,
+          "start_date": null,
+          "end_date": null
         }
       },
       "stale_days": 8,
@@ -365,7 +373,7 @@
         "start_date": "2025-11-13",
         "end_date": "2026-10-19",
         "trading_days": 223,
-        "max_drawdown": -11.13,
+        "max_drawdown": -11.12,
         "sharpe": -0.021
       },
       "windows": {
@@ -405,13 +413,17 @@
           "total_return": null,
           "annual_return": null,
           "trading_days": 0,
-          "sufficient": false
+          "sufficient": false,
+          "start_date": null,
+          "end_date": null
         },
         "y3": {
           "total_return": null,
           "annual_return": null,
           "trading_days": 0,
-          "sufficient": false
+          "sufficient": false,
+          "start_date": null,
+          "end_date": null
         }
       },
       "stale_days": 39,
@@ -485,5 +497,6 @@
       "stale": false
     }
   ],
-  "latest_data_date": "2026-11-27"
+  "latest_data_date": "2026-11-27",
+  "latest_data_date_note": "全站最新净值日；各策略实际截止日见每行「数据截止」列"
 }

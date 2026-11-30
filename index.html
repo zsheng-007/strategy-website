@@ -355,7 +355,7 @@ tbody tr:hover { background: var(--bg-hover); }
       <div class="card-subtitle">7大策略体系：价值/成长比值轮动 · 行业三象限轮动 · 无行业全ETF轮动 · 多元资产配置</div>
       <div class="note">
         ℹ️ 数据更新：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频 / 月频 / 日频信号 / 信号触发） ｜ 数据源：腾讯行情<br>
-        对比基准：中证A500(000922) + 标普500(us.INX，海外基准)<br>
+        对比基准：中证红利(000922) + 标普500(us.INX，海外基准) ｜ 共 <span id="strategyCount">7</span> 个策略<br>
         <span style="color:#f59e0b;">⚠️ 各策略回测起点不同（受标的成立时间与信号预热期限制），净值对比图中不同起点的曲线不可直接比较绝对水平，请以各自详情页标注的区间为准。</span>
       </div>
     </div>
@@ -415,7 +415,7 @@ tbody tr:hover { background: var(--bg-hover); }
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">数据更新：</strong>净值数据每个交易日收盘后自动更新（GitHub Actions定时任务）。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">对比基准：</strong></p>
         <ul style="margin-left:20px; margin-bottom:12px;">
-          <li>中证A500指数(000922) — 反映A股核心资产整体表现</li>
+          <li>中证红利指数(000922) — A股高股息风格基准。注：本站早期误标为「中证A500」，实际 000922 为中证红利；中证A500 代码为 000510 且 2024 年才发布，故保留真实数据并更正名称。</li>
           <li>标普500指数(us.INX) — 海外基准，对比A股策略与美股表现</li>
         </ul>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">风险提示：</strong>本站内容仅供个人研究参考，不构成投资建议。过往业绩不代表未来表现。投资有风险，入市需谨慎。</p>
@@ -489,10 +489,30 @@ const STRATEGY_META = {
 <p><b>风险特征：</b>回撤极浅（通常&lt;10%），但牛市弹性不足，长期收益中枢低于轮动类策略。</p>` },
 };
 
+// 000922 = 中证红利（非中证A500，后者代码 000510）；文件与历史标签曾误标，已更正。
 const BENCHMARK_META = {
-  'a500': { name: '中证A500', color: '#22c55e' },
+  'csi_dividend': { name: '中证红利', color: '#22c55e' },
   'sp500': { name: '标普500', color: '#a855f7' },
 };
+
+// 基准按「日期」对齐到策略的 x 轴，禁止用切片数组按索引映射。
+// 旧实现把「切片后的基准数组」按索引映射，会把基准多余的交易日整体错位到策略日期上
+// （价值成长2 最多错位 137 个交易日，约 7 个月）。
+function benchmarkSeries(bm, dates) {
+  if (!bm || !Array.isArray(bm.nav) || !bm.nav.length) return null;
+  const map = new Map(bm.nav.map(d => [d.date, d.nav]));
+  // 归一化基准：取策略首个交易日对应的基准值；无该日则取 >= 起始日的第一条
+  let base = map.get(dates[0]);
+  if (base === undefined) {
+    const first = bm.nav.find(d => d.date >= dates[0]);
+    base = first ? first.nav : bm.nav[0].nav;
+  }
+  if (!base) return null;
+  return dates.map(d => {
+    const v = map.get(d);
+    return v === undefined ? null : v / base;
+  });
+}
 
 // ============================================================
 // 数据加载
@@ -550,13 +570,25 @@ function renderOverview() {
   if (!SUMMARY) return;
 
   document.getElementById('updateTime').textContent = SUMMARY.update_time;
-  document.getElementById('dataRange').textContent =
-    `${SUMMARY.data_range.start} ~ ${SUMMARY.data_range.end} (${SUMMARY.data_range.trading_days}个交易日)`;
 
   const container = document.getElementById('strategyCards');
   container.innerHTML = '';
 
   const strategies = strategyList();
+  // 数据区间以「实际加载的净值」为准：各策略起点不同，summary.data_range 只代表主回测脚本
+  let allDates = [];
+  for (const s of strategies) {
+    const d = STRATEGY_DATA[s.strategy_type];
+    if (d && d.nav && d.nav.length) {
+      allDates.push(d.nav[0].date, d.nav[d.nav.length - 1].date);
+    }
+  }
+  const rangeTxt = allDates.length
+    ? `${allDates.reduce((a, b) => a < b ? a : b)} ~ ${allDates.reduce((a, b) => a > b ? a : b)}（各策略起点不同）`
+    : `${SUMMARY.data_range.start} ~ ${SUMMARY.data_range.end}`;
+  document.getElementById('dataRange').textContent = rangeTxt;
+  const sc = document.getElementById('strategyCount');
+  if (sc) sc.textContent = String(strategies.length);
   for (const s of strategies) {
     const meta = STRATEGY_META[s.strategy_type] || {};
     const card = document.createElement('div');
@@ -641,9 +673,15 @@ function renderMiniChart(stype) {
 // ============================================================
 // 渲染：详情（全部策略直接平铺展示）
 // ============================================================
+// current_holding / holdings 中的元数据字段，不是持仓权重
+const NON_WEIGHT_KEYS = new Set([
+  'date', 'action', 'etf', 'etf2', 'from', 'score', 'weight',
+  'note', 'rebalance_date', 'signal_date',
+]);
+
 function fmtCurrentHolding(data) {
-  // 优先用 current_holding 字段；否则回退到 holdings 最后一条
-  let ch = data.current_holding;
+  // 优先用 current_holding 字段；否则回退到 holdings 里日期最新的一条
+  const ch = data.current_holding;
 
   // 小白兔事件流格式：{date, action, etf, score}
   if (ch && ch.etf) {
@@ -651,20 +689,23 @@ function fmtCurrentHolding(data) {
   }
   // 权重字典格式：{date, 'ETF名': 权重}
   if (ch && typeof ch === 'object') {
-    const items = Object.keys(ch).filter(k => k !== 'date');
+    const items = Object.keys(ch).filter(k => !NON_WEIGHT_KEYS.has(k));
     if (items.length) {
-      return items.filter(k => ch[k] > 0.001).map(k => `${k} ${Math.round(ch[k] * 100)}%`).join(' · ') || '空仓';
+      return items.filter(k => ch[k] > 0.001).map(k => `${k} ${Math.round(ch[k] * 100)}%`).join(' · ')
+             || '空仓（现金 100%）';
     }
+    // 只有 date —— 生成器在空仓时会这样写，明确显示空仓而不是编造旧持仓
+    return '空仓（现金 100%）';
   }
 
-  // 回退：从 holdings 解析
+  // 回退：按日期取最新一条（不能假定 JSON 顺序，各策略有升序/降序两种）
   const hs = data.holdings;
   if (hs && hs.length) {
-    const last = hs[0];  // JSON中已倒序（最新在前）
+    const last = [...hs].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0)[0];
     if (last.action) {
       return `${last.etf} 100%`;
     }
-    const items = Object.keys(last).filter(k => k !== 'date' && last[k] > 0.001);
+    const items = Object.keys(last).filter(k => !NON_WEIGHT_KEYS.has(k) && last[k] > 0.001);
     if (items.length) {
       return items.map(k => `${k} ${Math.round(last[k] * 100)}%`).join(' · ');
     }
@@ -711,7 +752,7 @@ function renderAllDetails() {
     </div>
     <div class="card">
       <div class="card-title">净值 / 基准对比 / 回撤（三图合一）</div>
-      <div class="card-subtitle">${m.name} · 上图：策略净值 vs 中证A500 / 标普500（归一化）｜ 下图：回撤区间｜ 支持底部缩放拖拽</div>
+      <div class="card-subtitle">${m.name} · 上图：策略净值 vs 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：回撤区间｜ 支持底部缩放拖拽</div>
       <div id="cb-${stype}" class="chart-container combo"></div>
     </div>
     <div class="card">
@@ -759,17 +800,15 @@ function renderDetailCharts(stype) {
   const old = echarts.getInstanceByDom(el);
   if (old) old.dispose();
 
-  // 基准归一化（与策略同起点）
+  // 基准归一化（与策略同起点，且严格按日期对齐到策略 x 轴）
+  // 旧实现用「切片后的基准数组」按索引映射，因基准交易日比策略多 16~137 天而整体错位，已修。
   const series = [{ name: meta.name, data: navs, color: meta.color, width: 2.4 }];
   for (const [key, bm] of Object.entries(BENCHMARK_DATA)) {
     if (!bm) continue;
     const bmMeta = BENCHMARK_META[key];
-    const startIdx = bm.nav.findIndex(d => d.date >= dates[0]);
-    const endIdx = bm.nav.findIndex(d => d.date >= dates[dates.length-1]);
-    const bmNavs = bm.nav.slice(startIdx >= 0 ? startIdx : 0, endIdx >= 0 ? endIdx + 1 : bm.nav.length);
-    if (bmNavs.length > 0) {
-      const bmFirst = bmNavs[0].nav;
-      series.push({ name: bmMeta.name, data: bmNavs.map(d => d.nav / bmFirst), color: bmMeta.color, width: 1.3 });
+    const aligned = benchmarkSeries(bm, dates);
+    if (aligned && aligned.some(v => v !== null)) {
+      series.push({ name: bmMeta.name, data: aligned, color: bmMeta.color, width: 1.3 });
     }
   }
 
@@ -804,7 +843,7 @@ function renderDetailCharts(stype) {
     series: [
       ...series.map(d => ({
         name: d.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-        data: d.data, smooth: true, symbol: 'none',
+        data: d.data, smooth: true, symbol: 'none', connectNulls: true,
         lineStyle: { color: d.color, width: d.width },
         areaStyle: d.name === meta.name ? { color: d.color, opacity: 0.07 } : undefined,
       })),
@@ -938,17 +977,16 @@ function renderCompare() {
   for (const [key, bm] of Object.entries(BENCHMARK_DATA)) {
     if (!bm) continue;
     const meta = BENCHMARK_META[key];
-    const navMap = {};
-    bm.nav.forEach(d => navMap[d.date] = d.nav);
-    // 归一化到策略起始
-    const firstStrategyDate = dates[0];
-    const bmFirst = navMap[firstStrategyDate] || bm.nav[0].nav;
-    series.push({
-      name: meta.name, type: 'line', smooth: true, symbol: 'none',
-      data: dates.map(d => navMap[d] ? navMap[d] / bmFirst : null),
-      lineStyle: { color: meta.color, width: 1.2, type: 'dashed' },
-      connectNulls: true,
-    });
+    // 按日期对齐 + 以区间首个共同交易日归一化；不再回退到 2016 年全历史首值
+    const aligned = benchmarkSeries(bm, dates);
+    if (aligned && aligned.some(v => v !== null)) {
+      series.push({
+        name: meta.name, type: 'line', smooth: true, symbol: 'none',
+        data: aligned,
+        lineStyle: { color: meta.color, width: 1.2, type: 'dashed' },
+        connectNulls: true,
+      });
+    }
   }
 
   const chart = echarts.init(document.getElementById('compareChart'));
@@ -1051,12 +1089,14 @@ function renderHoldingsTable(stype) {
     document.getElementById('holdingsTable').innerHTML = '<p style="color:var(--text-muted);">暂无持仓数据</p>';
     return;
   }
-  const holdings = data.holdings;
+  // 各策略 JSON 的 holdings 顺序并不统一（小白兔为降序，其余为升序），
+  // 统一按日期降序展示，不再依赖源数组顺序。
+  const holdings = [...data.holdings].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 
   // 小白兔：调仓事件流格式 {date, action, etf, score, from?}
   if (holdings[0] && holdings[0].action) {
     let html = '<table><thead><tr><th>调仓日期</th><th>动作</th><th>标的</th><th>动量得分</th></tr></thead><tbody>';
-    for (const h of holdings) {  // JSON保存时已倒序（最新在前）
+    for (const h of holdings) {
       const isBuy = h.action === 'buy';
       html += `<tr>
         <td>${h.date}</td>
@@ -1072,12 +1112,12 @@ function renderHoldingsTable(stype) {
 
   // 其他策略：权重矩阵格式 {date, 'ETF名': 权重}
   const etfNames = holdings[0]
-    ? Object.keys(holdings[0]).filter(k => k !== 'date') : ['价值ETF', '成长ETF'];
+    ? Object.keys(holdings[0]).filter(k => !NON_WEIGHT_KEYS.has(k)) : ['价值ETF', '成长ETF'];
 
   let html = '<table><thead><tr><th>调仓日期</th>';
   etfNames.forEach(n => html += `<th>${n}</th>`);
   html += '</tr></thead><tbody>';
-  for (const h of [...holdings].reverse()) {
+  for (const h of holdings) {
     html += `<tr><td>${h.date}</td>`;
     etfNames.forEach(n => {
       const v = h[n];

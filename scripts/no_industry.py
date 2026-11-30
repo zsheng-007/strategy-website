@@ -491,6 +491,12 @@ def calc_metrics(returns, name=''):
 def save_strategy_json(returns, positions, holdings_log, metrics):
     nav = calc_nav(returns)
     nav_norm = nav / nav.iloc[0]
+    # 指标由将写入的 nav 反算，保证与图线一致
+    from metrics_from_nav import compute_from_nav, METRICS_BASIS
+    metrics = compute_from_nav(
+        [float(v) for v in nav_norm.values],
+        [d.strftime('%Y-%m-%d') for d in nav_norm.index],
+        '无行业ETF轮动(小白兔)', 'no_industry', extra=metrics)
 
     # 当前持仓：取最后一行positions（主仓+副仓）
     # 修复（2026-11-30）：旧实现只在 权重>0.01 时写入，空仓时 current 里只剩一个 date，
@@ -513,6 +519,7 @@ def save_strategy_json(returns, positions, holdings_log, metrics):
         'strategy_name': '无行业ETF轮动(小白兔)',
         'strategy_type': 'no_industry',
         'metrics': metrics,
+        'metrics_basis': METRICS_BASIS,
         'current_holding': current,
         'etf_pool': {k: v['name'] for k, v in ETF_POOL.items()},
         'nav': [
