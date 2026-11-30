@@ -379,6 +379,17 @@ def main():
     print("\n=== 检查调仓与推送通知 ===")
     check_rebalance_and_notify(prices, all_positions, all_metrics)
 
+    # 8. 一致性闸门：指标/时间点/图表必须全部自洽，否则让工作流失败、不提交脏数据。
+    #    放在脚本内部（而非改 .github/workflows），避免 fine-grained token 缺 workflows 写权限。
+    print("\n=== 数据一致性审计（硬闸门） ===")
+    import subprocess
+    import sys as _sys
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    audit = os.path.join(repo_root, 'scripts', 'audit_data.py')
+    r = subprocess.run([_sys.executable, audit, '--strict'], cwd=repo_root)
+    if r.returncode != 0:
+        raise SystemExit('数据一致性审计未通过，本次更新不提交')
+
 
 if __name__ == '__main__':
     main()
