@@ -62,13 +62,30 @@ BENCHMARK_DIR = os.path.join(OUTPUT_DIR, 'benchmarks')
 # ============================================================
 # 数据获取 - 腾讯行情API
 # ============================================================
+def _normalize_klines(klines, width=6):
+    """把接口返回的K线行统一成 width 列（date, open, close, high, low, volume）。
+
+    腾讯接口不同标的/不同时期返回的列数不一致（常见 6 列，偶见 7 列带附加字段），
+    直接按固定 6 列构造 DataFrame 会抛 ValueError 并让整个脚本崩溃。
+    这里做列数容错：行尾多余字段丢弃，不足则补 None。
+    """
+    out = []
+    for row in klines:
+        if not isinstance(row, (list, tuple)) or len(row) < 3:
+            continue
+        if len(row) < width:
+            row = list(row) + [None] * (width - len(row))
+        out.append(list(row[:width]))
+    return out
+
+
 def _fetch_kline_segment(symbol, start_date, end_date, adjust, domains, retry=2):
     """拉取单段K线（腾讯API单次上限约640条，超过会截断）"""
-    for i in range(retry):
+    for i in range(max(retry, 3)):
         for domain in domains:
             url = f'https://{domain}/appstock/app/fqkline/get?param={symbol},day,{start_date},{end_date},640,{adjust}'
             try:
-                r = requests.get(url, headers=HEADERS, timeout=15)
+                r = requests.get(url, headers=HEADERS, timeout=20)
                 data = r.json()
                 if data.get('code') != 0:
                     continue
@@ -85,10 +102,11 @@ def _fetch_kline_segment(symbol, start_date, end_date, adjust, domains, retry=2)
                             klines = v
                             break
                 if klines:
-                    return klines
+                    return _normalize_klines(klines)
             except Exception:
                 continue
-        time.sleep(0.5)
+            time.sleep(0.8)
+        time.sleep(1.5 * (i + 1))    # 指数退避，避免接口频控直接返回空
     return []
 
 
@@ -107,8 +125,10 @@ def fetch_kline_tencent(code, market, start_date='2016-01-01', end_date='2026-12
     else:
         symbol = f'{market}{code}'
 
-    # 双域名fallback：proxy域名在部分网络不可达（如GitHub海外runner），回退官方域名
-    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn/app']
+    # 双域名fallback：proxy域名在部分网络不可达（如GitHub海外runner），回退官方域名。
+    # 注意域名后不要再带 /app：下方拼的是 /appstock/app/fqkline/get，
+    # 旧写法会拼成 .../app/appstock/... 返回 code=11 空数据。
+    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn']
 
     start_year = int(str(start_date)[:4])
     end_year = int(str(end_date)[:4])
@@ -304,26 +324,56 @@ def strategy_momentum_rotation(prices):
 def strategy_equal_weight(prices):
     """
     策略B - 等权再平衡
-    50/50每周再平衡
+    50/50 起投，每个再平衡日回到 50/50，其余时间权重随价格自然漂移
+
+    修复说明（2026-11-30）：
+    旧实现 positions = pd.DataFrame(0.5, ...) 之后从未修改，导致
+      · 权重恒定 0.5 —— 实际是"买入持有"，从未再平衡；
+      · deviation = |0.5-0.5| = 0 —— 成本恒为 0；
+    于是这个"每周再平衡"的对照基线，真实身份是「不计成本的 50/50 买入持有」，
+    用它当基准会系统性高估其他策略的相对优势。此处按真实再平衡重建：
+    两个调仓日之间权重随价格漂移，调仓日复位到 50/50，并按 |Δw| 计提单边成本。
     """
     print("  运行策略B: 等权再平衡...")
     etf_cols = prices.columns.tolist()
-    positions = pd.DataFrame(0.5, index=prices.index, columns=etf_cols)
+    n_etf = len(etf_cols)
+    if n_etf == 0:
+        raise ValueError('价格矩阵为空')
+    target = 1.0 / n_etf
+
     daily_returns = prices.pct_change().fillna(0)
+    rebal_set = set(get_rebalance_dates(prices))
 
-    strategy_returns = (positions.shift(1) * daily_returns).sum(axis=1).fillna(0)
+    returns = pd.Series(0.0, index=prices.index, dtype='float64')
+    positions = pd.DataFrame(0.0, index=prices.index, columns=etf_cols, dtype='float64')
 
-    # 每次再平衡的成本（偏离后回归50/50）
-    rebal_dates = get_rebalance_dates(prices)
-    for i in range(len(rebal_dates) - 1):
-        date = rebal_dates[i]
-        # 计算偏离程度
-        actual_pos = positions.loc[date]
-        # 偏离越大成本越高
-        deviation = (actual_pos - 0.5).abs().sum()
-        strategy_returns.loc[date] -= deviation * TRANSACTION_COST
+    cur = {c: target for c in etf_cols}   # 当前实际持仓权重（含漂移）
+    total_cost = 0.0
 
-    return strategy_returns, positions
+    for i, date in enumerate(prices.index):
+        if i > 0:
+            # 当日收益 = 昨日收盘权重 × 当日收益（等价于 positions.shift(1)*ret，无未来函数）
+            rets = {c: float(daily_returns[c].iloc[i]) for c in etf_cols}
+            returns.iloc[i] = sum(cur[c] * rets[c] for c in etf_cols)
+            # 权重随价格自然漂移
+            grown = {c: cur[c] * (1.0 + rets[c]) for c in etf_cols}
+            tot = sum(grown.values())
+            if tot > 0:
+                cur = {c: v / tot for c, v in grown.items()}
+
+            # 再平衡日：复位到等权，按 |Δw| 计成本（单边 0.1%，买卖各含在换手里）
+            if date in rebal_set:
+                turnover = sum(abs(cur[c] - target) for c in etf_cols)
+                if turnover > 0:
+                    returns.iloc[i] -= turnover * TRANSACTION_COST
+                    total_cost += turnover * TRANSACTION_COST
+                    cur = {c: target for c in etf_cols}
+
+        for c in etf_cols:
+            positions.at[date, c] = cur[c]
+
+    print(f"    再平衡 {len(rebal_set)} 次，累计成本 {total_cost*100:.2f}%")
+    return returns, positions
 
 
 def strategy_relative_strength(prices):
@@ -496,12 +546,32 @@ def main():
                 print(f"  基准 -> {path}")
 
     # 5. 汇总
+    #
+    # 注意：本脚本只重算 momentum / equal_weight / relative_strength 三条策略。
+    # 旧实现直接覆盖 summary.json，会把其余策略（行业轮动3.0、无行业轮动、多元配置、
+    # 价值成长轮动2）从总览里抹掉 —— 任何人按 README 手动跑一次就会"掉一半卡片"。
+    # 因此改为与已有 summary.json 合并：只替换本脚本产出的条目，其余原样保留。
+    summary_path = os.path.join(OUTPUT_DIR, 'summary.json')
+    prev = {}
+    if os.path.exists(summary_path):
+        try:
+            with open(summary_path, 'r', encoding='utf-8') as f:
+                prev = json.load(f)
+        except Exception as e:
+            print(f"  [警告] 读取旧 summary.json 失败，将按新建处理: {e}")
+            prev = {}
+    own_types = {m.get('strategy_type') for m in all_metrics}
+    kept = [s for s in prev.get('strategies', [])
+            if s.get('strategy_type') not in own_types]
+    if kept:
+        print(f"  保留其它脚本维护的策略条目: {[s.get('strategy_type') for s in kept]}")
+
     summary = {
         'update_time': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'etfs': {k: {kk: vv for kk, vv in v.items()} for k, v in ETF_CONFIG.items()},
         'benchmarks': {k: {kk: vv for kk, vv in v.items()} for k, v in BENCHMARK_CONFIG.items()},
         'benchmark_note': '偏股混合基金指数885001为Wind独家编制，免费数据源无法获取，改用标普500指数(us.INX)作为海外基准',
-        'strategies': all_metrics,
+        'strategies': kept + all_metrics,
         'data_range': {
             'start': prices.index[0].strftime('%Y-%m-%d'),
             'end': prices.index[-1].strftime('%Y-%m-%d'),
@@ -511,9 +581,15 @@ def main():
         'momentum_lookback': f'{MOMENTUM_LOOKBACK}周',
         'transaction_cost': f'{TRANSACTION_COST*100}%',
     }
-    path = os.path.join(OUTPUT_DIR, 'summary.json')
-    with open(path, 'w', encoding='utf-8') as f:
+    # 保留旧 summary 里本脚本不负责的其它顶层字段（如 strategy_count）
+    for k, v in prev.items():
+        if k not in summary:
+            summary[k] = v
+    summary['strategy_count'] = len(summary['strategies'])
+
+    with open(summary_path, 'w', encoding='utf-8') as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
+    print(f"  -> 汇总已合并写入（{len(summary['strategies'])} 条策略）")
 
     # 6. 打印汇总
     print("\n" + "=" * 60)

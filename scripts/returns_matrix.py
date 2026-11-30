@@ -160,13 +160,38 @@ def build_matrix():
         out['strategies'].append({
             'strategy_type': key,
             'name': name,
+            'data_start': nav.index[0].strftime('%Y-%m-%d'),
+            'data_end': nav.index[-1].strftime('%Y-%m-%d'),
             'backtest': backtest,
             'windows': windows,
         })
 
         avail = [w for w in windows.values() if w['sufficient']]
         print(f"  ✓ {name:<24} 全样本({full_days}日/{full_days/252:.1f}年) "
-              f"回测年化{backtest['annual_return']:>7.2f}%  可用窗口{len(avail)}/6")
+              f"回测年化{backtest['annual_return']:>7.2f}%  可用窗口{len(avail)}/6  "
+              f"数据截止 {nav.index[-1].strftime('%Y-%m-%d')}")
+
+    # ── 陈旧度标注 ──
+    # 修复（2026-11-30）：旧版矩阵只给"近一日/近一周"的收益，不标数据截止日，
+    # 于是 multi_asset 停在 2026-10-19 的那一行会被读成"最近一日表现"。
+    # 这里补上每策略数据截止日与相对全局最新日的落后天数，供前端显式标注。
+    ends = [pd.to_datetime(s['data_end']) for s in out['strategies'] if s.get('data_end')]
+    latest = max(ends) if ends else None
+    out['latest_data_date'] = latest.strftime('%Y-%m-%d') if latest is not None else None
+    for s in out['strategies']:
+        if not s.get('data_end') or latest is None:
+            s['stale_days'] = None
+            s['stale'] = True
+            continue
+        gap = (latest - pd.to_datetime(s['data_end'])).days
+        s['stale_days'] = int(gap)
+        # 落后全局最新日超过 5 个自然日即视为陈旧（覆盖周末与单日休市）
+        s['stale'] = gap > 5
+
+    stale_list = [f"{s['name']}({s['data_end']}, 落后{s['stale_days']}天)"
+                  for s in out['strategies'] if s.get('stale')]
+    if stale_list:
+        print(f"\n  ⚠ 数据陈旧策略: {', '.join(stale_list)}")
 
     path = os.path.join(DATA_DIR, 'returns_matrix.json')
     with open(path, 'w', encoding='utf-8') as f:

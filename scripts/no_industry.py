@@ -106,13 +106,29 @@ STRATEGY_DIR = os.path.join(OUTPUT_DIR, 'strategies')
 # ============================================================
 # 数据获取
 # ============================================================
+def _normalize_klines(klines, width=6):
+    """把接口返回的K线行统一成 width 列（date, open, close, high, low, volume）。
+
+    腾讯接口不同标的/不同时期返回列数不一致（常见 6 列，偶见 7 列），
+    按固定 6 列构造 DataFrame 会抛 ValueError 让整脚本崩溃。此处做列数容错。
+    """
+    out = []
+    for row in klines:
+        if not isinstance(row, (list, tuple)) or len(row) < 3:
+            continue
+        if len(row) < width:
+            row = list(row) + [None] * (width - len(row))
+        out.append(list(row[:width]))
+    return out
+
+
 def _fetch_etf_segment(symbol, start_date, end_date, domains, retry=2):
     """拉取单段K线（腾讯API单次上限约640条，超过会截断）"""
-    for i in range(retry):
+    for i in range(max(retry, 3)):
         for domain in domains:
             url = f'https://{domain}/appstock/app/fqkline/get?param={symbol},day,{start_date},{end_date},640,qfq'
             try:
-                r = requests.get(url, headers=HEADERS, timeout=15)
+                r = requests.get(url, headers=HEADERS, timeout=20)
                 data = r.json()
                 if data.get('code') != 0:
                     continue
@@ -124,18 +140,21 @@ def _fetch_etf_segment(symbol, start_date, end_date, domains, retry=2):
                             klines = v
                             break
                 if klines:
-                    return klines
+                    return _normalize_klines(klines)
             except Exception:
                 continue
-        time.sleep(0.5)
+            time.sleep(0.8)
+        time.sleep(1.5 * (i + 1))    # 指数退避，避免接口频控直接返回空
     return []
 
 
 def fetch_etf_data(code, market, start_date='2016-01-01', end_date='2026-12-31', retry=3):
     """拉取ETF日线（分段拉取突破单次640条上限，支持2016年至今约10年历史）"""
     symbol = f'{market}{code}'
-    # 双域名fallback：proxy域名在部分网络不可达（如GitHub海外runner），回退官方域名
-    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn/app']
+    # 双域名fallback：proxy域名在部分网络不可达（如GitHub海外runner），回退官方域名。
+    # 注意域名后不要再带 /app：下方拼的是 /appstock/app/fqkline/get，
+    # 旧写法会拼成 .../app/appstock/... 返回 code=11 空数据。
+    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn']
 
     start_year = int(str(start_date)[:4])
     end_year = int(str(end_date)[:4])
@@ -453,7 +472,6 @@ def calc_metrics(returns, name=''):
         'name': name,
         'total_return': round(total_return * 100, 2),
         'annual_return': round(annual_return * 100, 2),
-        'max_drawdraw': 0,  # typo保留兼容
         'max_drawdown': round(max_drawdown * 100, 2),
         'sharpe': round(sharpe, 3),
         'sortino': round(sortino, 3),
@@ -475,11 +493,21 @@ def save_strategy_json(returns, positions, holdings_log, metrics):
     nav_norm = nav / nav.iloc[0]
 
     # 当前持仓：取最后一行positions（主仓+副仓）
+    # 修复（2026-11-30）：旧实现只在 权重>0.01 时写入，空仓时 current 里只剩一个 date，
+    # 前端 fmtCurrentHolding 找不到任何标的就会回退成"XXETF 100%"的虚假满仓。
+    # 这里把现金部分显式写出来，空仓即"现金 100%"。
     last_pos = positions.iloc[-1]
     current = {'date': positions.index[-1].strftime('%Y-%m-%d')}
+    total_w = 0.0
     for c in positions.columns:
-        if last_pos[c] > 0.01:
-            current[ETF_POOL[c]['name']] = round(float(last_pos[c]), 4)
+        w = float(last_pos[c])
+        if w > 0.01:
+            current[ETF_POOL[c]['name']] = round(w, 4)
+            total_w += w
+    if total_w <= 0.01:
+        current['现金'] = 1.0           # 空仓（信号触发清仓）
+    elif total_w < 0.99:
+        current['现金'] = round(1.0 - total_w, 4)   # 部分仓位，余额为现金
 
     data = {
         'strategy_name': '无行业ETF轮动(小白兔)',

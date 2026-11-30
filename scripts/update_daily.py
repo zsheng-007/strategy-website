@@ -40,6 +40,32 @@ import no_industry
 NOTIFY_WEBHOOK = os.environ.get('NOTIFY_WEBHOOK', '')  # webhook地址
 NOTIFY_SECRET = os.environ.get('NOTIFY_SECRET', '')    # 签名密钥(钉钉用)
 
+# 更新失败登记表：
+# 旧实现用裸 except + print 吞掉异常，结果是 multi_asset 因 NameError 停更 39 天、
+# no_industry 停更 11 天，全链路没有任何人收到信号（数据不更新 → 页面照常显示旧值）。
+# 现在统一登记，并同时：
+#   1) 输出 GitHub Actions 注解（::error::），在 Actions 页面直接可见；
+#   2) 写入 summary.json 的 update_warnings 字段，前端可展示"数据未更新"；
+#   3) 结束前打印汇总，并写 $GITHUB_STEP_SUMMARY。
+UPDATE_WARNINGS = []
+
+
+def record_failure(stage, exc):
+    """登记并显式暴露单个策略的更新失败（不再静默吞异常）"""
+    msg = f"{stage} 更新失败: {type(exc).__name__}: {exc}"
+    UPDATE_WARNINGS.append({'stage': stage, 'error': f'{type(exc).__name__}: {exc}'})
+    print(f"    [失败] {msg}")
+    print(f"::error title={stage}更新失败::{exc}")
+    import traceback
+    traceback.print_exc()
+
+
+def record_skip(stage, reason):
+    """登记"数据不足/主动跳过"这类非异常但同样会导致停更的情况"""
+    UPDATE_WARNINGS.append({'stage': stage, 'error': reason})
+    print(f"    [跳过] {stage}: {reason}")
+    print(f"::warning title={stage}已跳过::{reason}")
+
 
 def send_notification(title, content):
     """发送调仓消息通知"""
@@ -214,8 +240,10 @@ def main():
             all_positions['industry_rotation_v2'] = v2_positions
             industry_rotation_v2.save_strategy_json(v2_returns, v2_positions, v2_holdings, v2_metrics)
             print(f"    -> 已更新: industry_rotation_v2.json")
+        else:
+            record_skip('行业轮动3.0', f'仅拿到 {len(v2_etf_data)} 只ETF数据（需≥5），本次不更新')
     except Exception as e:
-        print(f"    行业轮动3.0更新失败: {e}")
+        record_failure('行业轮动3.0', e)
 
     # 3.58 无行业轮动策略（小白兔 - 28只ETF，动量+趋势破坏风控）
     print("\n  计算无行业轮动(小白兔)...")
@@ -229,8 +257,10 @@ def main():
             all_positions['no_industry'] = ni_positions
             no_industry.save_strategy_json(ni_returns, ni_positions, ni_holdings, ni_metrics)
             print(f"    -> 已更新: no_industry.json")
+        else:
+            record_skip('无行业轮动', f'仅拿到 {len(ni_etf_data)} 只ETF数据（需≥5），本次不更新')
     except Exception as e:
-        print(f"    无行业轮动更新失败: {e}")
+        record_failure('无行业轮动', e)
 
     # 3.6 多元配置策略（跨境ETF，独立数据源）
     print("\n  计算多元配置(风险平价)...")
@@ -244,8 +274,10 @@ def main():
             all_positions['multi_asset'] = ma_positions
             multi_asset.save_strategy_json(ma_returns, ma_positions, ma_holdings, ma_metrics)
             print(f"    -> 已更新: multi_asset.json")
+        else:
+            record_skip('多元配置', f'仅拿到 {len(ma_etf_data)} 只ETF数据（需≥5），本次不更新')
     except Exception as e:
-        print(f"    多元配置更新失败: {e}")
+        record_failure('多元配置', e)
 
     # 4. 更新基准
     print("\n=== 更新基准数据 ===")
@@ -274,7 +306,7 @@ def main():
             print(f"  -> 已挂载静态策略: 价值成长轮动策略2 "
                   f"({vm.get('start_date')} ~ {vm.get('end_date')}，未纳入日更)")
         except Exception as e:
-            print(f"    价值成长轮动策略2 挂载失败: {e}")
+            record_failure('价值成长轮动策略2 挂载', e)
 
     # 5. 更新summary
     summary = {
@@ -291,6 +323,9 @@ def main():
         'rebalance_freq': '周频（每周五）',
         'momentum_lookback': f'{MOMENTUM_LOOKBACK}周',
         'transaction_cost': f'{TRANSACTION_COST*100}%',
+        # 本次更新中失败/跳过的策略（正常应为空数组）
+        'update_warnings': UPDATE_WARNINGS,
+        'update_warnings_count': len(UPDATE_WARNINGS),
     }
     path = os.path.join(OUTPUT_DIR, 'summary.json')
     with open(path, 'w', encoding='utf-8') as f:
@@ -302,7 +337,32 @@ def main():
         import returns_matrix
         returns_matrix.build_matrix()
     except Exception as e:
-        print(f"    收益矩阵生成失败: {e}")
+        record_failure('收益矩阵', e)
+        # 矩阵失败也要留痕：重写一次 summary，把新告警同步进去
+        summary['update_warnings'] = UPDATE_WARNINGS
+        summary['update_warnings_count'] = len(UPDATE_WARNINGS)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(summary, f, ensure_ascii=False, indent=2)
+
+    # 6.5 更新结果自检：把失败策略显式汇总（不再静默）
+    if UPDATE_WARNINGS:
+        print("\n" + "!" * 60)
+        print(f"⚠ 本次有 {len(UPDATE_WARNINGS)} 个环节未成功更新：")
+        for w in UPDATE_WARNINGS:
+            print(f"   - {w['stage']}: {w['error']}")
+        print("   这些策略将保留上一次的 JSON（页面上会显示为'数据陈旧'），请检查上方 traceback。")
+        print("!" * 60)
+        step_summary = os.environ.get('GITHUB_STEP_SUMMARY')
+        if step_summary:
+            try:
+                with open(step_summary, 'a', encoding='utf-8') as f:
+                    f.write("## ⚠ 数据更新告警\n\n| 环节 | 错误 |\n|---|---|\n")
+                    for w in UPDATE_WARNINGS:
+                        f.write(f"| {w['stage']} | {w['error']} |\n")
+            except Exception:
+                pass
+    else:
+        print("\n✓ 全部策略更新成功，无告警。")
 
     print(f"\n=== 更新完成 ===")
     print(f"更新时间: {summary['update_time']}")

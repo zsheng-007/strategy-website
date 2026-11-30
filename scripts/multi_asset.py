@@ -73,13 +73,35 @@ STRATEGY_DIR = os.path.join(OUTPUT_DIR, 'strategies')
 # ============================================================
 # 数据获取
 # ============================================================
+def _normalize_klines(klines, width=6):
+    """把接口返回的K线行统一成 width 列（date, open, close, high, low, volume）。
+
+    腾讯接口不同标的/不同时期返回的列数不一致（常见 6 列，偶见 7 列带附加字段），
+    直接按固定 6 列构造 DataFrame 会抛 "6 columns passed, passed data had 7 columns"
+    并让整个脚本崩溃（历史上就是这类问题导致策略静默停更）。这里做列数容错：
+    行尾多余字段直接丢弃，不足则补 None。
+    """
+    out = []
+    for row in klines:
+        if not isinstance(row, (list, tuple)) or len(row) < 3:
+            continue
+        if len(row) < width:
+            row = list(row) + [None] * (width - len(row))
+        out.append(list(row[:width]))
+    return out
+
+
 def _fetch_etf_segment(symbol, start_date, end_date, domains, retry=2):
-    """拉取单段K线（腾讯API单次上限约640条，超过会截断）"""
-    for i in range(retry):
+    """拉取单段K线（腾讯API单次上限约640条，超过会截断）
+
+    接口在短时间高频请求后会返回 HTTP 501 / code!=0（频控），因此这里做指数退避，
+    而不是像旧实现那样"失败即返回空"，让上游误以为该标的不存在。
+    """
+    for i in range(max(retry, 3)):
         for domain in domains:
             url = f'https://{domain}/appstock/app/fqkline/get?param={symbol},day,{start_date},{end_date},640,qfq'
             try:
-                r = requests.get(url, headers=HEADERS, timeout=15)
+                r = requests.get(url, headers=HEADERS, timeout=20)
                 data = r.json()
                 if data.get('code') != 0:
                     continue
@@ -91,18 +113,21 @@ def _fetch_etf_segment(symbol, start_date, end_date, domains, retry=2):
                             klines = v
                             break
                 if klines:
-                    return klines
+                    return _normalize_klines(klines)
             except Exception:
                 continue
-        time.sleep(0.5)
+            time.sleep(0.8)          # 单域失败后稍等再换域，避免连续触发频控
+        time.sleep(1.5 * (i + 1))    # 指数退避：1.5s → 3s → 4.5s
     return []
 
 
 def fetch_etf_data(code, market, start_date='2016-01-01', end_date='2026-12-31', retry=3):
     """拉取ETF日线（分段拉取突破单次640条上限，支持2016年至今约10年历史）"""
     symbol = f'{market}{code}'
-    # 双域名fallback：proxy域名在部分网络不可达（如GitHub海外runner），回退官方域名
-    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn/app']
+    # 双域名fallback：proxy域名在部分网络不可达（如GitHub海外runner），回退官方域名。
+    # 注意：域名后不要再带 /app —— 下方拼接的是 /appstock/app/fqkline/get，
+    # 旧写法 'web.ifzq.gtimg.cn/app' 会拼成 .../app/appstock/... 返回 code=11 空数据。
+    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn']
 
     start_year = int(str(start_date)[:4])
     end_year = int(str(end_date)[:4])
@@ -213,18 +238,6 @@ def risk_parity_weights(vol_row, cov_matrix=None):
     full_weights[weights.index] = weights
     return full_weights
 
-    # 设置最小权重
-    for code in weights.index:
-        if weights[code] < MIN_WEIGHT:
-            weights[code] = MIN_WEIGHT
-    weights = weights / weights.sum()
-
-    # 填充NaN为0
-    full_weights = pd.Series(0.0, index=vol_row.index)
-    full_weights[weights.index] = weights
-
-    return full_weights
-
 
 # ============================================================
 # 动量过滤
@@ -262,18 +275,54 @@ def backtest_multi_asset(etf_data):
     """
     print("\n运行多元配置策略(风险平价)...")
 
-    # 构建收盘价矩阵，过滤数据不足的标的（<200天的自动跳过，数据充足后自动纳入）
+    # 构建收盘价矩阵：日期取并集，各标的在"累计有效观测 >= MIN_DATA_POINTS"后才纳入
+    #
+    # 旧实现 `pd.DataFrame(close_dict).ffill().dropna()` 末位的 dropna() 等价于对所有
+    # 标的做内连接：池子里只要有一个新上市标的（2025-11-13 上市的巴西ETF 159100），
+    # 整段历史就会被压成该标的的存活期（实测从 ~10 年压到 254 天），
+    # 且此后每新增一只新 ETF 都会再次缩短样本。
+    # 改为：日期并集 + 可用性掩码，标的未上市期间权重恒为 0，不参与选股与配权。
     MIN_DATA_POINTS = 200
-    close_dict = {}
     skipped = []
+    raw_close = {}
     for code, df in etf_data.items():
-        if len(df) >= MIN_DATA_POINTS:
-            close_dict[code] = df.set_index('date')['close']
-        else:
-            skipped.append(f"{GLOBAL_ETF_POOL[code]['name']}({code}, {len(df)}天)")
+        s = df.set_index('date')['close']
+        if len(s) < MIN_DATA_POINTS:
+            skipped.append(f"{GLOBAL_ETF_POOL[code]['name']}({code}, {len(s)}天)")
+            continue
+        raw_close[code] = s
     if skipped:
         print(f"  跳过数据不足的标的: {', '.join(skipped)}")
-    prices = pd.DataFrame(close_dict).dropna(how='all').ffill().dropna()
+
+    # 守卫：行情拉取大面积失败时，绝不静默发布"缺腿"组合
+    # （例如债券/货币腿缺失会让组合风险特征完全变形，却被当成正常结果公布）
+    MIN_POOL = 8
+    if len(raw_close) < MIN_POOL:
+        raise RuntimeError(
+            f"可用标的仅 {len(raw_close)} 只（最低要求 {MIN_POOL} 只），"
+            f"疑似行情接口频控或失败，本次跳过更新以免发布残缺组合")
+    if not any(c in raw_close for c in ('511260', '511990')):
+        raise RuntimeError("债券/货币腿（511260/511990）缺失，本次跳过更新以免风险特征失真")
+
+    raw = pd.DataFrame(raw_close).sort_index()
+    raw = raw[~raw.index.duplicated(keep='last')]
+    prices = raw.ffill()
+
+    # 可用性掩码：某标的累计有效观测达到 MIN_DATA_POINTS 后，才允许被配置
+    avail = pd.DataFrame(False, index=raw.index, columns=raw.columns)
+    for code in raw.columns:
+        valid_idx = raw[code].dropna().index
+        if len(valid_idx) < MIN_DATA_POINTS:
+            continue
+        avail.loc[avail.index >= valid_idx[MIN_DATA_POINTS - 1], code] = True
+
+    keep = avail.any(axis=1)
+    prices = prices.loc[keep]
+    avail = avail.loc[keep]
+    if len(prices) < 2:
+        raise RuntimeError('可用交易日不足，无法回测（检查行情拉取是否成功）')
+    print(f"  面板区间: {prices.index[0].date()} ~ {prices.index[-1].date()} "
+          f"（{len(prices)} 个交易日 / {len(prices.columns)} 只标的）")
 
     # 计算波动率和动量
     vol_df = calc_volatility(prices)
@@ -304,12 +353,13 @@ def backtest_multi_asset(etf_data):
 
             # 动量过滤：只保留动量>0的标的（债券/货币不参与动量过滤）
             BOND_CODES = ['511260', '511990']  # 债券和货币ETF
-            equity_codes = [c for c in vol_row.index if c not in BOND_CODES]
-            valid_mask = (mom_row > 0) & vol_row.notna() & (vol_row > 0) & pd.Series(True, index=vol_row.index)
-            # 只有权益/商品做动量过滤
+            # 未上市公司（或有效观测不足）不参与配置，权重恒为 0
+            avail_row = avail.loc[date].reindex(vol_row.index).fillna(False).astype(bool)
+            valid_mask = (mom_row > 0) & vol_row.notna() & (vol_row > 0) & avail_row
+            # 只有权益/商品做动量过滤；债券/货币按下方的固定比例配置
             for c in BOND_CODES:
                 if c in valid_mask.index:
-                    valid_mask[c] = False  # 债券不参与动量筛选
+                    valid_mask[c] = False
             valid_vol = vol_row[valid_mask]
 
             # 固定债券配置比例（walk-forward最优参数）
@@ -339,12 +389,14 @@ def backtest_multi_asset(etf_data):
                 if '511990' in etf_codes:
                     current_pos['511990'] = CASH_ALLOC
             elif len(valid_vol) >= 1:
+                # 仅 1 只标的通过动量过滤：沿用原设计的"半仓现金 + 半仓该标的"防御配置。
+                # 旧代码此处引用未定义变量 selected_codes（该分支一旦命中即 NameError，
+                # 整个脚本崩溃、JSON 不更新 —— 这正是本策略停更 39 天的直接原因）。
                 current_pos = {c: 0.0 for c in etf_codes}
                 current_pos['现金'] = 0.5
-                for code in selected_codes:
-                    current_pos[code] = 0.5 / len(selected_codes)
+                share = 0.5 / len(valid_vol)
                 for code in valid_vol.index:
-                    current_pos[code] = 0.5 / len(valid_vol)
+                    current_pos[code] = share
             else:
                 # 全部权益/商品动量为负，配置债券+货币ETF（避险）
                 current_pos = {c: 0.0 for c in etf_codes}

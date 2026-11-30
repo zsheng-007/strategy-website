@@ -202,6 +202,23 @@ body {
 .rm-total { font-weight: 600; font-size: 13px; line-height: 1.3; }
 .rm-ann { font-size: 10px; color: var(--text-muted); line-height: 1.3; }
 .rm-days { font-size: 9px; color: var(--text-muted); opacity: 0.65; line-height: 1.3; }
+.rm-th-end {
+  color: var(--text-muted); font-weight: 500; font-size: 11px;
+  vertical-align: bottom; text-align: center;
+}
+.rm-td-end { vertical-align: middle; text-align: center; white-space: nowrap; }
+.rm-td-end .rm-end-date { font-size: 10px; color: var(--text-secondary); }
+.rm-stale {
+  display: inline-block; margin-top: 3px; padding: 1px 5px;
+  font-size: 9px; line-height: 1.5; border-radius: 3px;
+  color: #f59e0b; background: rgba(245,158,11,0.12);
+  border: 1px solid rgba(245,158,11,0.35);
+}
+.rm-fresh {
+  display: inline-block; margin-top: 3px; padding: 1px 5px;
+  font-size: 9px; line-height: 1.5; border-radius: 3px;
+  color: var(--text-muted); background: rgba(148,163,184,0.10);
+}
 .rm-note {
   font-size: 11px; color: var(--text-muted); line-height: 1.8;
   border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px;
@@ -834,6 +851,7 @@ function renderReturnsMatrix() {
     '<th rowspan="2" class="rm-th-strategy">策略</th>' +
     `<th colspan="${wins.length}" class="rm-th-group-live">近期实盘 · 实际收益<span class="rm-sub">（实际年化）</span></th>` +
     '<th colspan="2" class="rm-th-group-bt">全样本回测</th>' +
+    '<th rowspan="2" class="rm-th-end">数据截止</th>' +
     '</tr><tr>';
   for (const w of wins) head += `<th class="rm-th-win">${w.name}</th>`;
   head += '<th class="rm-th-bt">回测收益</th><th class="rm-th-bt">回测年化</th></tr>';
@@ -843,7 +861,8 @@ function renderReturnsMatrix() {
   for (const s of strats) {
     const meta = STRATEGY_META[s.strategy_type] || {};
     body += '<tr>';
-    body += `<td class="rm-td-strategy" title="${s.name}"><span style="color:${meta.color || '#8b949e'};">●</span> ${s.name}</td>`;
+    const staleMark = s.stale ? ' <span class="rm-stale" title="该策略数据未更新到最新交易日">⚠</span>' : '';
+    body += `<td class="rm-td-strategy" title="${s.name}"><span style="color:${meta.color || '#8b949e'};">●</span> ${s.name}${staleMark}</td>`;
 
     for (const w of wins) {
       const wd = s.windows[w.key];
@@ -865,6 +884,14 @@ function renderReturnsMatrix() {
     body += `<td class="rm-td-bt"><div class="rm-total" style="color:${pctColor(bt.total_return)};">${fmtPct(bt.total_return, true) || '--'}</div>` +
             `<div class="rm-days">${bt.trading_days ? (bt.trading_days/252).toFixed(1)+'年' : ''}</div></td>`;
     body += `<td class="rm-td-bt"><div class="rm-total" style="color:${pctColor(bt.annual_return)};">${fmtPct(bt.annual_return, true) || '--'}</div></td>`;
+
+    // 数据截止日 + 陈旧标注（陈旧数据不允许被当成"最近表现"读）
+    const endDate = s.data_end || '--';
+    const endTag = s.stale
+      ? `<div class="rm-stale">落后 ${(s.stale_days !== null && s.stale_days !== undefined) ? s.stale_days + ' 天' : '未知'}</div>`
+      : '<div class="rm-fresh">最新</div>';
+    body += `<td class="rm-td-end"><div class="rm-end-date">${endDate}</div>${endTag}</td>`;
+
     body += '</tr>';
   }
 
@@ -876,7 +903,8 @@ function renderReturnsMatrix() {
       • 右侧金色两列＝<b>全样本回测</b>结果（各策略在<b>各自可用历史区间</b>内的表现，起点受标的成立时间与信号预热期限制，区间不一致，横向比较仅作设计能力参照）<br>
       • 短窗口（不足20个交易日）不显示年化——1日收益折算成年化会被极度放大（如+2.2%→25948%），无参考意义<br>
       • <span style="color:var(--text-muted);">灰色"数据不足"</span>＝策略真实运行时长尚未覆盖该窗口<br>
-      • 数据更新于 ${RETURNS_MATRIX.update_time || '--'}
+      • 最右列＝<b>该策略净值数据的实际截止日</b>。标<span style="color:#f59e0b;">橙色"落后 N 天"</span>表示该策略当日未成功更新，其"近一日/近一周"并<b>不是最近行情</b>，请勿当作当前表现<br>
+      • 全部策略最新数据日：${RETURNS_MATRIX.latest_data_date || '--'}｜数据更新于 ${RETURNS_MATRIX.update_time || '--'}
     </div>`;
 
   box.innerHTML = `<div class="rm-scroll"><table class="rm-table">${head}${body}</table></div>${note}`;
