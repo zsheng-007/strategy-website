@@ -565,7 +565,7 @@ def main():
     # 5. 汇总
     #
     # 注意：本脚本只重算 momentum / equal_weight / relative_strength 三条策略。
-    # 旧实现直接覆盖 summary.json，会把其余策略（行业轮动3.0、无行业轮动、多元配置、
+    # 旧实现直接覆盖 summary.json，会把其余策略（无行业轮动、多元配置、
     # 价值成长轮动2）从总览里抹掉 —— 任何人按 README 手动跑一次就会"掉一半卡片"。
     # 因此改为与已有 summary.json 合并：只替换本脚本产出的条目，其余原样保留。
     summary_path = os.path.join(OUTPUT_DIR, 'summary.json')

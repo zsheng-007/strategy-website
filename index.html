@@ -335,7 +335,7 @@ tbody tr:hover { background: var(--bg-hover); }
     <div class="logo">志胜投资策略</div>
     <div class="header-info">
       <span><span class="update-dot"></span>数据更新：<span id="updateTime">--</span></span>
-      <span>7大ETF量化策略 · 日频自动更新</span>
+      <span>6大ETF量化策略 · 日频自动更新</span>
     </div>
   </div>
   <div class="nav header-inner" style="margin-top:8px;">
@@ -352,7 +352,7 @@ tbody tr:hover { background: var(--bg-hover); }
   <div class="section active" id="section-overview">
     <div class="card">
       <div class="card-title">投资策略概览</div>
-      <div class="card-subtitle">7大策略体系：价值/成长比值轮动 · 行业三象限轮动 · 无行业全ETF轮动 · 多元资产配置</div>
+      <div class="card-subtitle">6大策略体系：价值/成长比值轮动 · 无行业全ETF轮动 · 多元资产配置</div>
       <div class="note">
         ℹ️ 数据更新：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频 / 月频 / 日频信号 / 信号触发） ｜ 数据源：腾讯行情<br>
         对比基准：中证红利(000922) + 标普500(us.INX，海外基准) ｜ 共 <span id="strategyCount">7</span> 个策略<br>
@@ -411,7 +411,7 @@ tbody tr:hover { background: var(--bg-hover); }
       <div class="card-title">关于本站</div>
       <div style="line-height:1.8; color:var(--text-secondary); font-size:14px;">
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">志胜投资策略</strong> 是个人投资策略研究展示平台，聚焦A股ETF量化策略。</p>
-        <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">当前策略体系：</strong>共 7 个策略 —— 基于价值ETF(512040)与成长ETF(159259)的风格轮动（动量轮动、等权再平衡、相对强弱动态配比）、创业板指/中证红利比值轮动（价值成长轮动策略2）、行业三象限分域轮动（行业轮动3.0）、无行业全ETF轮动、多元资产风险平价配置。</p>
+        <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">当前策略体系：</strong>共 6 个策略 —— 基于价值ETF(512040)与成长ETF(159259)的风格轮动（动量轮动、等权再平衡、相对强弱动态配比）、创业板指/中证红利比值轮动（价值成长轮动策略2）、无行业全ETF轮动、多元资产风险平价配置。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">数据更新：</strong>净值数据每个交易日收盘后自动更新（GitHub Actions定时任务）。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">对比基准：</strong></p>
         <ul style="margin-left:20px; margin-bottom:12px;">
@@ -458,15 +458,6 @@ const STRATEGY_META = {
 <p><b>调仓规则：</b>周频调仓。权重随相对强弱连续变化，无硬性切换，避免了动量策略"全进全出"的跳变磨损。</p>
 <p><b>适用场景：</b>适合风格轮动明显但节奏难把握的行情，攻守兼备。</p>
 <p><b>风险特征：</b>回撤介于等权与动量满仓之间，胜率较高但弹性不足。</p>` },
-  'industry_rotation_v2': {
-    name: '行业轮动3.0(三象限分域)', desc: '轮动速度×集中度三象限分域，月频持有6只等权，高集中象限叠加拥挤度筛选', color: '#f97316',
-    full: `<p><b>策略来源：</b>依据中金公司《行业轮动系列（6）：轮动速度×集中度三象限分域的行业轮动3.0模型》（报告 2026-11-09，公众号原文 2026-11-12）。</p>
-<p><b>分域框架（三象限）：</b>①<b>轮动速度</b>——相邻两个月的月频行业收益排名变动绝对值之和，做 12 个月滚动均值平滑，以过去 5 年（60 个月）滚动均值为阈值，高于阈值记「快轮动」；②<b>集中度</b>——成交额前三行业占比、以及各行业收益平移为非负后前三行业占比，两者各取滚动 5 年分位数后等权合成，再做 3 个月移动平均，平滑值不低于过去 60 个月 80% 分位即记「高集中」；③两者交叉得到「高集中 / 慢轮动-低集中 / 快轮动-低集中」三类市场状态。</p>
-<p><b>各象限的因子组织：</b>慢轮动与高集中象限侧重大类内等权→大类间等权的复合打分（本站以趋势、资金关注、低波动三类量价代理实现）；快轮动-低集中象限信号衰减快，改为「负面筛选＋量价正向排序」的精简规则，先剔除下行风险最高的行业，再按短期量价得分排序。</p>
-<p><b>高集中象限的拥挤度风控：</b>以交易结构、交易活跃度、收益波动三类指标等权合成连续拥挤得分（各指标先取滚动一年分位数），得分不低于 0.95 的行业从候选中剔除后再取前 6，用于回避主线抱团瓦解的回撤。</p>
-<p><b>交易参数（照搬研报）：</b>持有 6 个标的、等权配置、月度调仓；每月最后一个交易日收盘后生成信号，次月首个交易日收盘成交；单边交易费率千分之一。</p>
-<p style="color:#f59e0b;"><b>重要局限（务必先读）：</b>本站是<b>基于研报框架的公开数据近似实现，不是研报原模型复现</b>。研报标的为 30 个中信一级行业指数、因子池为 146 个月频个股因子（Wind 数据），本站无此数据，改以 12 只行业/宽基 ETF 为标的池、以公开行情可计算的量价指标为代理因子；研报的成长、盈利质量、资金流、调研、高频拥挤度等因子与图表中的完整因子名单未能获取，故未纳入。因样本仅自 2019 年起，研报的 5 年 / 60 个月滚动窗口以「扩展窗口、最短 24 个月」近似。本站净值与指标均为自身回测结果，<b>不引用研报的任何业绩数字</b>。当前样本期（2021-06 起）为 A 股下行区间，本近似实现与 12 只等权基准表现接近且略低，说明量价代理无法复现研报基本面因子的超额，请勿据此认为研报模型失效或有效。</p>
-<p><b>风险特征：</b>行业集中度高（6 只等权），单一主线反转时回撤较深；拥挤度筛选只在高集中象限启用，低集中状态下高拥挤往往伴随动量延续，剔除反而容易踏空。</p>` },
   'value_growth_rotation_2': {
     name: '价值成长轮动策略2', desc: '创业板指/中证红利比值轮动，上穿0.62持红利、下穿0.40持创业板', color: '#06b6d4',
     full: `<p><b>策略原理：</b>以创业板指与中证红利指数的点位比值 R 作为风格轮动信号。R 上穿 0.62 时切换持有中证红利（价值端），下穿 0.40 时切换持有创业板指（成长端），介于 0.40 与 0.62 之间时保持当前持仓不动。</p>
@@ -727,7 +718,7 @@ function renderAllDetails() {
     const ddClass = m.max_drawdown >= 0 ? 'pos' : 'neg';
     const freqMap = {
       no_industry: '信号触发调仓', multi_asset: '月频再平衡',
-      industry_rotation_v2: '月频轮动', value_growth_rotation_2: '日频信号 / T+1'
+      value_growth_rotation_2: '日频信号 / T+1'
     };
     const freq = freqMap[stype] || (stype.includes('industry') ? '周频轮动' : '周频调仓');
 

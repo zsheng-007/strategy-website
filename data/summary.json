@@ -76,21 +76,6 @@
       "strategy_type": "relative_strength"
     },
     {
-      "name": "行业轮动3.0(三象限分域)",
-      "total_return": -16.8,
-      "annual_return": -3.42,
-      "max_drawdown": -47.46,
-      "sharpe": -0.157,
-      "calmar": -0.072,
-      "win_rate": 48.99,
-      "volatility": 20.94,
-      "start_date": "2021-06-01",
-      "end_date": "2026-11-30",
-      "trading_days": 1333,
-      "sample_days": 1334,
-      "strategy_type": "industry_rotation_v2"
-    },
-    {
       "name": "无行业ETF轮动(小白兔)",
       "total_return": 20.03,
       "annual_return": 11.38,
@@ -155,6 +140,6 @@
     }
   ],
   "update_warnings_count": 1,
-  "strategy_count": 7,
+  "strategy_count": 6,
   "metrics_basis": "全部指标由 data/strategies/*.json 的 nav 净值序列按统一口径反算（n=len(nav)-1 个日收益，252 交易日年化，rf=2%/252，样本标准差 ddof=1）；图线与指标共用同一序列，见 scripts/metrics_from_nav.py。"
 }

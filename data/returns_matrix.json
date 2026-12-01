@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-11-30 21:45:13",
+  "update_time": "2026-12-01 09:20:45",
   "windows": [
     {
       "key": "d1",
@@ -223,73 +223,6 @@
           "sufficient": false,
           "start_date": null,
           "end_date": null
-        }
-      },
-      "stale_days": 0,
-      "stale": false
-    },
-    {
-      "strategy_type": "industry_rotation_v2",
-      "name": "行业轮动3.0(三象限分域)",
-      "data_start": "2021-06-01",
-      "data_end": "2026-11-30",
-      "backtest": {
-        "total_return": -16.8,
-        "annual_return": -3.42,
-        "start_date": "2021-06-01",
-        "end_date": "2026-11-30",
-        "trading_days": 1333,
-        "max_drawdown": -47.46,
-        "sharpe": -0.157
-      },
-      "windows": {
-        "d1": {
-          "total_return": 2.17,
-          "annual_return": null,
-          "trading_days": 1,
-          "start_date": "2026-11-27",
-          "end_date": "2026-11-30",
-          "sufficient": true
-        },
-        "w1": {
-          "total_return": 6.24,
-          "annual_return": null,
-          "trading_days": 5,
-          "start_date": "2026-11-23",
-          "end_date": "2026-11-30",
-          "sufficient": true
-        },
-        "m1": {
-          "total_return": 2.58,
-          "annual_return": 35.7,
-          "trading_days": 21,
-          "start_date": "2026-10-30",
-          "end_date": "2026-11-30",
-          "sufficient": true
-        },
-        "q1": {
-          "total_return": -8.67,
-          "annual_return": -30.43,
-          "trading_days": 63,
-          "start_date": "2026-08-25",
-          "end_date": "2026-11-30",
-          "sufficient": true
-        },
-        "y1": {
-          "total_return": -12.13,
-          "annual_return": -12.13,
-          "trading_days": 252,
-          "start_date": "2025-11-14",
-          "end_date": "2026-11-30",
-          "sufficient": true
-        },
-        "y3": {
-          "total_return": 28.87,
-          "annual_return": 8.82,
-          "trading_days": 756,
-          "start_date": "2023-10-18",
-          "end_date": "2026-11-30",
-          "sufficient": true
         }
       },
       "stale_days": 0,

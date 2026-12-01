@@ -30,7 +30,7 @@ WINDOWS = [
 ]
 
 STRATEGY_ORDER = [
-    'momentum', 'equal_weight', 'relative_strength', 'industry_rotation_v2',
+    'momentum', 'equal_weight', 'relative_strength',
     'no_industry', 'multi_asset', 'value_growth_rotation_2',
 ]
 
@@ -172,10 +172,7 @@ def run(write=False):
                 '数据截止 2026-11-19，日更恢复后会重算。')
         elif ch_date and ch_date != dates[-1]:
             d['current_holding'] = {'date': dates[-1], **weights}
-            if key == 'industry_rotation_v2':
-                d['current_holding']['rebalance_date'] = ch_date
-                d['current_holding']['note'] = '月频调仓，持仓自上个调仓日延续至今'
-            elif key == 'value_growth_rotation_2':
+            if key == 'value_growth_rotation_2':
                 d['current_holding']['signal_date'] = ch_date
                 d['current_holding']['note'] = '最后一次信号日，T+1 起生效并延续至今'
             CHANGES.append(f'{key}.current_holding.date: {ch_date} -> {dates[-1]}')
