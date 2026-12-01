@@ -42,7 +42,7 @@
     "stale_fail_weekdays": 5,
     "strategy_stale_warn_weekdays": 3,
     "strategy_stale_fail_weekdays": 10,
-    "slow_response_warn_ms": 3000,
+    "slow_response_warn_ms": 4000,
     "slow_response_fail_ms": 12000,
     "max_single_file_mb": 5,
     "max_data_dir_mb": 60,

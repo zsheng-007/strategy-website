@@ -217,3 +217,23 @@ GitHub Actions 页面 → 对应工作流 → `···` → Disable workflow；�
 - 维护机制只做"检查 / 备份 / 清理 / 报警"，**不改策略逻辑、不改净值数据、不生成任何投资建议**
 - 站点全部内容仍为研究教育用途，不构成投资建议；回测不等于实盘
 - 备份与日志含公开数据，不含用户隐私；凭据只从环境变量或本机凭据文件读取，脚本内无硬编码
+
+---
+
+## 12. 上线状态与当前阻塞
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| `scripts/maintenance.py`、`maintenance/config.json`、`requirements.txt`、`docs/`、`README.md`、`maintenance.cmd`、`.gitignore`、`data/maintenance/status.json` | ✅ 已上线 | 远端 `main` = `0c9b0c6`，Pages 已构建，站点内容未变动 |
+| `.github/workflows/maintenance.yml`、`healthcheck.yml` | ⚠️ 待推送 | 提交 `aa3d0e2` 已在本地，**push 被 GitHub 403 拒绝：token 缺 `Workflows: Read and write`** |
+| 本地定时巡检 | ✅ 已生效 | WorkBuddy 定时任务「站点维护巡检（每日 09:00）」，不依赖 GitHub 权限 |
+
+### 解除阻塞（二选一）
+
+1. **补权限（推荐）**：GitHub → Settings → Developer settings → Fine-grained tokens → 当前 token →
+   `Repository permissions` 里把 **Workflows** 改为 `Read and write` → 保存；
+   然后双击工作区根目录的 `push_to_github.cmd`（或让我来推），两个工作流即生效。
+2. **不补权限**：保持现状，靠本地定时任务巡检；`config` 任务会持续提示"该频率尚未生效"。
+
+> 说明：GitHub 对 `.github/workflows/**` 的写入单独鉴权，仅有 `Contents: write` 也会被拒（实测 `POST /git/trees` 返回 403 `Resource not accessible by personal access token`）。这不是网络问题，直连 `github.com` / `api.github.com` 均 200。
+
