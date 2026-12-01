@@ -25,6 +25,13 @@
 `scripts/reconcile_metrics.py` 为幂等修复器，`scripts/audit_data.py --strict` 为一致性校验；日更脚本末尾会自动调用收口。
 旧的 `nav/nav[0]` 归一化会丢掉首日收益，导致卡片与曲线终点不一致（曾差 0.08pp），已修正。
 
+## 市场温度计组件（首页首屏）
+
+- **文件**：`market-temperature.css` / `market-temperature.js`（独立 IIFE，零外部依赖，纯内联 SVG）、`data/market_temperature.json`（数据与方法口径）。首页仅增加 1 个 `link`、1 个容器 div、1 个 `script`，类名全部 `temp-` 前缀，与原有策略内容互不干扰。
+- **展示**：A股 / 港股 / 美股三张卡片；温度计刻度 0/20/40/60/80/100、五段渐变玻璃管、球泡常满、液柱生长动画与数值滚动；点击卡片展开「十年温度走势」（50° 卖出线 / 30° 买入线），「计算口径」查看方法；桌面 3 列、移动端单列自适应，支持键盘操作与 `prefers-reduced-motion` 降级。
+- **计算方法**：`T = (1/N) · Σ percentile_10y(PE_TTM_i) × 100`。A股为申万 31 个一级行业 + 6 个宽基（上证50 / 沪深300 / 中证500 / 深证100 / 创业板指 / 中证1000）共 37 个标的等权，每个交易日以当日为终点滚动取近 10 年 PE(TTM) 历史分位；港股 7 个、美股 12 个标的，口径不同不宜直接横向比较。参考策略：30° 以下逐步买入（可提高仓位）、50° 以上逐步卖出（不可提高仓位），「开始买入」≠ 直接满仓、「开始卖出」≠ 立刻清仓。
+- ⚠️ **数据说明**：当前数值与十年走势均为界面复刻用的**示例快照 / 示意形态**（依据参考图重建），未接入实时估值数据源，非实时温度、非投资建议。要接真实数据只需替换 `data/market_temperature.json`（`markets[].value` 与 `markets[].history.series`）。
+
 ## 数据更新
 
 - **频率**：日频（每个交易日收盘后15:30 CST自动更新）
@@ -36,8 +43,11 @@
 ```
 strategy-website/
 ├── index.html                  # 网站主页面
+├── market-temperature.css      # 市场温度计组件样式
+├── market-temperature.js       # 市场温度计组件逻辑（独立 IIFE，零依赖）
 ├── data/
 │   ├── summary.json            # 策略汇总信息
+│   ├── market_temperature.json # 三市场温度 / 计算方法 / 十年示意走势（示例数据）
 │   ├── strategies/
 │   │   ├── momentum.json       # 动量轮动净值数据
 │   │   ├── equal_weight.json   # 等权再平衡净值数据

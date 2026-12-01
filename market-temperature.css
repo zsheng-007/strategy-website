@@ -1,0 +1,222 @@
+/* ============================================================
+   市场温度计组件 · market-temperature.css
+   风格：与站点深色金融终端一致；全部类名 temp- 前缀，互不干扰
+   ============================================================ */
+.temp-hero {
+  margin-bottom: 18px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background:
+    radial-gradient(1000px 220px at 8% -30%, rgba(88,166,255,0.10), transparent 70%),
+    radial-gradient(900px 220px at 92% -40%, rgba(212,175,55,0.08), transparent 70%),
+    var(--bg-secondary);
+}
+.temp-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.temp-head-title {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 18px; font-weight: 700; color: var(--text-primary);
+}
+.temp-head-mark {
+  width: 4px; height: 18px; border-radius: 3px;
+  background: linear-gradient(180deg, #ef6a3d, #e8a600 45%, #17a398);
+}
+.temp-badge-demo {
+  font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px;
+  color: #f59e0b; background: rgba(245,158,11,0.12);
+  border: 1px solid rgba(245,158,11,0.32);
+}
+.temp-head-sub { margin-top: 5px; font-size: 12px; color: var(--text-secondary); }
+.temp-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.temp-btn {
+  padding: 6px 14px; border-radius: 8px; cursor: pointer;
+  font-size: 12px; color: var(--text-secondary);
+  background: var(--bg-card); border: 1px solid var(--border);
+  transition: all .2s; font-family: inherit;
+}
+.temp-btn:hover { color: var(--accent); border-color: var(--accent); }
+.temp-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+
+/* ---- 三张卡片 ---- */
+.temp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.temp-card {
+  position: relative; overflow: hidden;
+  display: flex; gap: 10px; justify-content: space-between;
+  padding: 18px 16px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border); border-radius: 12px;
+  cursor: pointer; outline: none;
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+  animation: temp-in .5s ease both;
+}
+.temp-card:nth-child(1) { animation-delay: .04s; }
+.temp-card:nth-child(2) { animation-delay: .12s; }
+.temp-card:nth-child(3) { animation-delay: .20s; }
+.temp-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--temp-from), var(--temp-to));
+}
+.temp-card:hover, .temp-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--temp-color);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+}
+.temp-card.is-active { border-color: var(--temp-color); box-shadow: 0 0 0 1px var(--temp-color) inset; }
+.temp-left { flex: 1 1 auto; min-width: 0; }
+.temp-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 600; color: var(--text-primary);
+}
+.temp-title::before {
+  content: ''; width: 3px; height: 14px; border-radius: 2px;
+  background: var(--temp-bar); flex: 0 0 3px;
+}
+.temp-tag {
+  display: inline-block; margin: 11px 0 7px; padding: 3px 9px;
+  border-radius: 6px; font-size: 11px; color: var(--text-secondary);
+  background: var(--bg-secondary); border: 1px solid var(--border);
+}
+.temp-value {
+  font-size: 40px; font-weight: 700; line-height: 1.02;
+  color: var(--temp-color); letter-spacing: -1px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.temp-value .temp-unit {
+  font-size: 15px; font-weight: 500; margin-left: 2px;
+  vertical-align: top; letter-spacing: 0;
+}
+.temp-delta { margin-top: 9px; font-size: 12px; color: var(--text-secondary); }
+.temp-delta b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.temp-delta .up { color: var(--up); }
+.temp-delta .down { color: var(--down); }
+.temp-delta .flat { color: var(--text-muted); }
+.temp-strategy {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 10px; padding: 4px 10px; border-radius: 20px;
+  font-size: 11px; color: var(--text-secondary);
+  background: var(--bg-secondary); border: 1px solid var(--border);
+}
+.temp-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--temp-color); box-shadow: 0 0 6px var(--temp-color);
+}
+.temp-card-hint {
+  margin-top: 11px; font-size: 11px; color: var(--text-muted);
+}
+.temp-card.is-active .temp-card-hint { color: var(--temp-color); }
+
+/* ---- 温度计 SVG ---- */
+.temp-thermo { flex: 0 0 94px; width: 94px; display: flex; align-items: center; justify-content: center; }
+.temp-thermo svg { width: 100%; height: 180px; display: block; overflow: visible; }
+.temp-tick { font-size: 10px; fill: var(--text-muted); font-family: inherit; }
+.temp-tickline { stroke: var(--border); stroke-width: 1; }
+.temp-glass { fill: none; stroke: #dfe6ee; stroke-width: 1.4; }
+.temp-bulb-glow { opacity: .28; }
+.temp-card:hover .temp-bulb-glow, .temp-card:focus-visible .temp-bulb-glow {
+  animation: temp-pulse 1.5s ease-in-out infinite;
+}
+
+/* ---- 十年走势展开面板 ---- */
+.temp-history {
+  display: none; margin-top: 14px; padding: 14px 16px 10px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+}
+.temp-history.open { display: block; animation: temp-in .28s ease both; }
+.temp-hist-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin-bottom: 8px;
+}
+.temp-hist-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.temp-hist-title::before {
+  content: ''; display: inline-block; width: 3px; height: 13px;
+  border-radius: 2px; background: var(--hist-bar, var(--accent));
+  margin-right: 8px; vertical-align: -1px;
+}
+.temp-hist-range { font-size: 11px; color: var(--text-muted); }
+.temp-hist-stats {
+  display: flex; flex-wrap: wrap; gap: 6px 18px;
+  font-size: 11.5px; color: var(--text-secondary); margin-bottom: 8px;
+}
+.temp-hist-stats b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.temp-hist-stats .hi { color: var(--up); }
+.temp-hist-stats .lo { color: #3b82f6; }
+.temp-hist-chart { width: 100%; height: 200px; }
+.temp-hist-chart svg { width: 100%; height: 100%; display: block; }
+.temp-hist-note { margin-top: 6px; font-size: 11px; color: var(--text-muted); line-height: 1.7; }
+.temp-hist-legend { display: flex; gap: 16px; font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+.temp-hist-legend i { display: inline-block; width: 16px; border-top: 2px dashed; vertical-align: 3px; margin-right: 5px; }
+
+/* ---- 阈值条 ---- */
+.temp-legend {
+  display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center;
+  margin-top: 14px; padding: 11px 14px;
+  background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px;
+  font-size: 12px; color: var(--text-secondary);
+}
+.temp-legend .temp-lg-item { display: inline-flex; align-items: center; gap: 7px; }
+.temp-legend .temp-lg-bullet { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
+.temp-legend .buy { color: #ef4444; }
+.temp-legend .sell { color: #3b82f6; }
+.temp-legend .caveat { color: var(--text-muted); font-size: 11.5px; }
+
+/* ---- 计算口径面板 ---- */
+.temp-panel {
+  display: none; margin-top: 12px; padding: 14px 16px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  font-size: 12.5px; line-height: 1.85; color: var(--text-secondary);
+}
+.temp-panel.open { display: block; animation: temp-in .28s ease both; }
+.temp-panel b { color: var(--text-primary); }
+.temp-panel ul { margin: 6px 0 6px 18px; }
+.temp-panel li { margin: 3px 0; }
+.temp-formula {
+  display: block; margin: 8px 0; padding: 10px 12px;
+  border-left: 3px solid var(--accent); border-radius: 6px;
+  background: var(--bg-primary); color: #9ad0ff;
+  font-family: Consolas, Monaco, 'Courier New', monospace;
+  font-size: 12.5px; white-space: pre-wrap; word-break: break-word;
+}
+.temp-disclaimer {
+  margin-top: 10px; font-size: 11px; line-height: 1.7; color: var(--text-muted);
+}
+
+/* ---- 动画 ---- */
+@keyframes temp-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes temp-pulse { 0%, 100% { opacity: .22; } 50% { opacity: .65; } }
+
+/* ---- 响应式 ---- */
+@media (max-width: 1000px) {
+  .temp-value { font-size: 34px; }
+  .temp-thermo { flex-basis: 82px; width: 82px; }
+  .temp-thermo svg { height: 164px; }
+  .temp-card { padding: 15px 13px 12px; }
+}
+@media (max-width: 768px) {
+  .temp-hero { padding: 13px; margin-bottom: 14px; }
+  .temp-head-title { font-size: 16px; }
+  .temp-grid { grid-template-columns: 1fr; gap: 10px; }
+  .temp-card { padding: 13px 14px 11px; gap: 8px; }
+  .temp-value { font-size: 32px; }
+  .temp-thermo { flex-basis: 74px; width: 74px; }
+  .temp-thermo svg { height: 140px; }
+  .temp-tick { font-size: 12px; }
+  .temp-title { font-size: 14px; }
+  .temp-tag { margin: 8px 0 5px; }
+  .temp-card-hint { margin-top: 8px; }
+  .temp-hist-chart { height: 170px; }
+  .temp-legend { gap: 6px 14px; font-size: 11.5px; }
+}
+@media (max-width: 380px) {
+  .temp-value { font-size: 28px; }
+  .temp-thermo { flex-basis: 66px; width: 66px; }
+  .temp-thermo svg { height: 128px; }
+  .temp-tick { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .temp-card, .temp-history.open, .temp-panel.open { animation: none; }
+  .temp-card:hover .temp-bulb-glow { animation: none; }
+  .temp-card { transition: none; }
+}

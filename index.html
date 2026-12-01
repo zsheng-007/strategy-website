@@ -327,6 +327,7 @@ tbody tr:hover { background: var(--bg-hover); }
 }
 .back-btn:hover { color: var(--accent); border-color: var(--accent); }
 </style>
+<link rel="stylesheet" href="market-temperature.css">
 </head>
 <body>
 
@@ -350,12 +351,31 @@ tbody tr:hover { background: var(--bg-hover); }
 <div class="container">
   <!-- 策略总览 -->
   <div class="section active" id="section-overview">
+
+    <!-- 市场温度计（首屏显眼位置，独立模块，类名全部 temp- 前缀） -->
+    <div class="temp-hero" id="marketTemperature">
+      <div class="temp-head">
+        <div>
+          <div class="temp-head-title"><span class="temp-head-mark"></span>市场温度计 <span class="temp-badge-demo">示例数据</span></div>
+          <div class="temp-head-sub">A股 / 港股 / 美股 · 估值分位温度 · <span id="tempUpdateTime">--</span></div>
+        </div>
+        <div class="temp-head-actions">
+          <button type="button" class="temp-btn" id="tempMethodBtn" aria-expanded="false" aria-controls="tempMethodPanel">计算口径</button>
+        </div>
+      </div>
+      <div class="temp-grid" id="tempGrid"></div>
+      <div class="temp-history" id="tempHistory" aria-live="polite"></div>
+      <div class="temp-legend" id="tempLegend"></div>
+      <div class="temp-panel" id="tempMethodPanel"></div>
+      <div class="temp-disclaimer" id="tempDisclaimer"></div>
+    </div>
+
     <div class="card">
       <div class="card-title">投资策略概览</div>
       <div class="card-subtitle">6大策略体系：价值/成长比值轮动 · 无行业全ETF轮动 · 多元资产配置</div>
       <div class="note">
         ℹ️ 数据更新：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频 / 月频 / 日频信号 / 信号触发） ｜ 数据源：腾讯行情<br>
-        对比基准：中证红利(000922) + 标普500(us.INX，海外基准) ｜ 共 <span id="strategyCount">7</span> 个策略<br>
+        对比基准：中证红利(000922) + 标普500(us.INX，海外基准) ｜ 共 <span id="strategyCount">6</span> 个策略<br>
         <span style="color:#f59e0b;">⚠️ 各策略回测起点不同（受标的成立时间与信号预热期限制），净值对比图中不同起点的曲线不可直接比较绝对水平，请以各自详情页标注的区间为准。</span>
       </div>
     </div>
@@ -1172,6 +1192,7 @@ window.addEventListener('resize', () => {
 
 init();
 </script>
+<script src="market-temperature.js"></script>
 
 </body>
 </html>

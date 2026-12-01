@@ -1,0 +1,337 @@
+/* ============================================================
+   市场温度计组件 · market-temperature.js
+   零外部依赖：纯内联 SVG + CSS 动画 + requestAnimationFrame
+   数据优先级：页面内联 JSON（单文件预览） > data/market_temperature.json > 精简兜底
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- 精简兜底（fetch 与内联数据都不可用时保底显示） ---------- */
+  const FALLBACK = {
+    schema: 'market-temperature/v1',
+    update_time: '2026/11',
+    data_note: '示例快照：数值依据参考图复刻，仅用于组件展示，非实时温度、非投资建议。',
+    method: {
+      name: '市场温度（估值分位等权法）',
+      formula: 'T = ( 1 / N ) × Σ percentile_10y( PE_TTM_i ) × 100',
+      formula_note: '各标的当日 PE(TTM) 在近 10 年历史序列中的百分位，乘以 100 换算为 0~100 度。',
+      universe_a: '申万 31 个一级行业 + 6 个宽基指数（上证50、沪深300、中证500、深证100、创业板指、中证1000），共 37 个标的等权。',
+      universe_other: '港股 7 个标的、美股 12 个标的，口径与 A 股不同，三者不宜直接横向比较。',
+      window: '滚动近 10 年：每个交易日以当日为终点向前推 10 年重算分位。',
+      range: '0~100 度；历史最高曾近 90 度，最低约 7 度。',
+      thresholds: [
+        { value: 30, label: '30 度以下 开始买入（可提高仓位）', side: 'buy' },
+        { value: 50, label: '50 度以上 开始卖出（不可提高仓位）', side: 'sell' }
+      ],
+      extra: '20 度以下可加倍买入，30~50 度之间正常定投/持有，50 度以上停止定投或逐步减仓。',
+      caveats: ['「开始买入」≠ 直接满仓', '「开始卖出」≠ 立刻清仓'],
+      reference: '参考微信公众号「望京博格」市场温度计及公开报道整理；实际口径以原作者每日发布为准。'
+    },
+    disclaimer: '本组件为研究与教育用途的界面复刻演示，不构成投资建议，不推荐任何标的、不给出买卖点或目标价、不承诺收益。示意走势与回测均不等于实盘。',
+    series_note: '示意形态，非真实历史温度序列。',
+    markets: [
+      { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 48.75, delta: 2.67, strategy: '持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/11', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.39, ge50: 32, lt30: 9, note: '37 个标的口径测定，全程可比。', series: [] } },
+      { id: 'hk', name: '港股市场温度', short: '港股', universe_label: '7个标的', value: 23.36, delta: 1.46, strategy: '可逐步买入', color: '#17a398', liquid_dark: '#0c837c', liquid_light: '#3ac9b7', bar: '#3b82f6', top_from: '#3b82f6', top_to: '#5eead4', history: { start: '2016/12', end: '2026/11', high: 87.37, high_date: '2020-12', low: 15.53, low_date: '2022-08', mean: 40.71, ge50: 26, lt30: 33, note: '标的由 2 只扩展至 7 只，早期与当前不完全可比。', series: [] } },
+      { id: 'us', name: '美股市场温度', short: '美股', universe_label: '12个标的', value: 41.23, delta: -0.00, strategy: '持有观察', color: '#5bae3f', liquid_dark: '#3d8a28', liquid_light: '#8ed05a', bar: '#7c3aed', top_from: '#7c3aed', top_to: '#a5b4fc', history: { start: '2016/12', end: '2026/11', high: 79.86, high_date: '2020-12', low: 17.16, low_date: '2018-12', mean: 45.91, ge50: 5, lt30: 2, note: '按年末采样，每年最后一个点。', series: [] } }
+    ]
+  };
+
+  /* ---------- 温度计几何（viewBox 0 0 100 220） ---------- */
+  const G = { x: 34, w: 22, top: 12, bottom: 172, cx: 45, bulbY: 190, bulbR: 19, colX: 39, colW: 12, colR: 14.5 };
+  const TICKS = [100, 80, 60, 40, 20, 0];
+  const yOf = v => G.bottom - (Math.max(0, Math.min(100, v)) / 100) * (G.bottom - G.top);
+
+  let DATA = null;
+  let activeIdx = -1;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* ---------- 数据获取 ---------- */
+  function pickData() {
+    const inline = $('temp-inline-data');
+    if (inline && inline.textContent.trim()) {
+      try { return Promise.resolve(JSON.parse(inline.textContent)); } catch (e) { /* ignore */ }
+    }
+    if (window.fetch) {
+      return fetch('data/market_temperature.json', { cache: 'no-cache' })
+        .then(r => r.ok ? r.json() : null)
+        .catch(() => null);
+    }
+    return Promise.resolve(null);
+  }
+
+  /* ---------- 温度计 SVG ---------- */
+  function thermoSvg(m) {
+    const uid = 'mt-' + m.id;
+    const bands = [
+      [G.top, 32, '#fbe6e6'], [44, 32, '#ffefd2'], [76, 32, '#fbf7dc'],
+      [108, 32, '#e2f2e8'], [140, 32, '#e9f2f6']
+    ];
+    const bandRect = bands.map(b =>
+      `<rect x="${G.x}" y="${b[0]}" width="${G.w}" height="${b[1]}" fill="${b[2]}"/>`).join('');
+    const ticks = TICKS.map(t => {
+      const y = yOf(t);
+      return `<text class="temp-tick" x="27" y="${(y + 3.4).toFixed(1)}" text-anchor="end">${t}</text>` +
+             `<line class="temp-tickline" x1="29" y1="${y}" x2="33" y2="${y}"/>`;
+    }).join('');
+
+    return `<svg viewBox="0 0 100 220" role="img" aria-label="${esc(m.name)} ${m.value.toFixed(2)} 度">
+  <defs>
+    <linearGradient id="${uid}-liquid" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="${m.liquid_dark}"/>
+      <stop offset="100%" stop-color="${m.liquid_light}"/>
+    </linearGradient>
+    <clipPath id="${uid}-glass">
+      <rect x="${G.x}" y="${G.top}" width="${G.w}" height="${G.bottom - G.top}" rx="${G.w / 2}"/>
+      <circle cx="${G.cx}" cy="${G.bulbY}" r="${G.bulbR}"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#${uid}-glass)">
+    ${bandRect}
+    <circle cx="${G.cx}" cy="${G.bulbY}" r="${G.bulbR}" fill="#eef3f6"/>
+    <g class="temp-liquid">
+      <rect class="temp-liquid-col" x="${G.colX}" y="${G.bottom}" width="${G.colW}" height="0" rx="6" fill="url(#${uid}-liquid)"/>
+      <circle cx="${G.cx}" cy="${G.bulbY}" r="${G.colR}" fill="url(#${uid}-liquid)"/>
+      <circle class="temp-bulb-glow" cx="${G.cx}" cy="${G.bulbY}" r="${G.colR}" fill="#ffffff"/>
+    </g>
+  </g>
+  <rect class="temp-glass" x="${G.x}" y="${G.top}" width="${G.w}" height="${G.bottom - G.top}" rx="${G.w / 2}"/>
+  <circle class="temp-glass" cx="${G.cx}" cy="${G.bulbY}" r="${G.bulbR}"/>
+  <rect x="37.5" y="20" width="2.5" height="142" rx="1.25" fill="#ffffff" opacity="0.30"/>
+  <g class="temp-ticks">${ticks}</g>
+</svg>`;
+  }
+
+  /* ---------- 卡片 ---------- */
+  function cardHtml(m, i) {
+    const d = Number(m.delta) || 0;
+    const dCls = d > 0 ? 'up' : (d < 0 ? 'down' : 'flat');
+    const dTxt = (d > 0 ? '+' : '') + d.toFixed(2) + '°';
+    const style = `--temp-color:${m.color};--temp-bar:${m.bar};--temp-from:${m.top_from};--temp-to:${m.top_to}`;
+    return `<div class="temp-card" data-idx="${i}" style="${style}" role="button" tabindex="0"
+                 aria-expanded="false" aria-label="${esc(m.name)} ${m.value.toFixed(2)} 度，点击展开十年温度走势">
+    <div class="temp-left">
+      <div class="temp-title">${esc(m.name)}</div>
+      <div class="temp-tag">${esc(m.universe_label)}</div>
+      <div class="temp-value"><span class="temp-num">0.00</span><span class="temp-unit">℃</span></div>
+      <div class="temp-delta">较上一交易日 <b class="${dCls}">${dTxt}</b></div>
+      <div class="temp-strategy"><span class="temp-dot"></span>策略 · ${esc(m.strategy)}</div>
+      <div class="temp-card-hint">点击查看十年温度走势 ›</div>
+    </div>
+    <div class="temp-thermo">${thermoSvg(m)}</div>
+  </div>`;
+  }
+
+  /* ---------- 十年走势 SVG ---------- */
+  function historySvg(m, W) {
+    const s = (m.history && m.history.series) || [];
+    if (!s.length) return '<div class="temp-hist-note">示意序列未加载（离线模式），仅显示统计口径。</div>';
+    // viewBox 宽度跟随容器实际宽度：避免固定 720 在宽屏下居中留白、文字被拉伸
+    W = Math.max(320, Math.round(W || 720));
+    const H = 200, L = 34, R = 60, T = 12, B = 24;
+    const pw = W - L - R, ph = H - T - B;
+    const X = i => L + (i / (s.length - 1)) * pw;
+    const Y = v => T + (1 - Math.max(0, Math.min(100, v)) / 100) * ph;
+    const line = s.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ');
+    const area = line + ` L${X(s.length - 1).toFixed(1)},${(T + ph).toFixed(1)} L${L},${(T + ph).toFixed(1)} Z`;
+
+    const bands = [[80, 100, '#fbe6e6'], [60, 80, '#ffefd2'], [40, 60, '#fbf7dc'], [20, 40, '#e2f2e8'], [0, 20, '#e9f2f6']];
+    const bandRect = bands.map(b =>
+      `<rect x="${L}" y="${Y(b[1]).toFixed(1)}" width="${pw}" height="${(Y(b[0]) - Y(b[1])).toFixed(1)}" fill="${b[2]}" opacity="0.55"/>`).join('');
+    const yTicks = [100, 80, 60, 40, 20, 0].map(t =>
+      `<text x="${L - 7}" y="${(Y(t) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#6e7681">${t}</text>`).join('');
+    const xTicks = [[12, '2017'], [36, '2019'], [60, '2021'], [84, '2023'], [108, '2025']].map(p =>
+      `<text x="${X(p[0]).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#6e7681">${p[1]}</text>`).join('');
+
+    // 最高 / 最低 / 当前 标注
+    let iMax = 0, iMin = 0;
+    s.forEach((v, i) => { if (v > s[iMax]) iMax = i; if (v < s[iMin]) iMin = i; });
+    const cur = s[s.length - 1];
+    const marks =
+      `<circle cx="${X(iMax).toFixed(1)}" cy="${Y(s[iMax]).toFixed(1)}" r="3.5" fill="#ef4444"/>` +
+      `<text x="${X(iMax).toFixed(1)}" y="${(Y(s[iMax]) - 8).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#ef4444">${s[iMax].toFixed(2)}° 最高</text>` +
+      `<circle cx="${X(iMin).toFixed(1)}" cy="${Y(s[iMin]).toFixed(1)}" r="3.5" fill="#3b82f6"/>` +
+      `<text x="${X(iMin).toFixed(1)}" y="${(Y(s[iMin]) + 15).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="#3b82f6">${s[iMin].toFixed(2)}° 最低</text>` +
+      `<circle cx="${X(s.length - 1).toFixed(1)}" cy="${Y(cur).toFixed(1)}" r="4.5" fill="${m.color}" stroke="#fff" stroke-width="1.5"/>` +
+      `<text x="${(X(s.length - 1) + 9).toFixed(1)}" y="${(Y(cur) + 3.5).toFixed(1)}" font-size="11" font-weight="600" fill="${m.color}">${cur.toFixed(2)}°</text>`;
+
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.name)}十年温度示意走势">
+  <defs>
+    <linearGradient id="mt-area-${m.id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ef6a3d" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#e8c65a" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#17a398" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="mt-line-${m.id}" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#17a398"/>
+      <stop offset="50%" stop-color="#e8c65a"/>
+      <stop offset="100%" stop-color="#ef6a3d"/>
+    </linearGradient>
+  </defs>
+  ${bandRect}
+  <line x1="${L}" y1="${Y(50).toFixed(1)}" x2="${L + pw}" y2="${Y(50).toFixed(1)}" stroke="#ef4444" stroke-width="1" stroke-dasharray="5 4" opacity="0.75"/>
+  <line x1="${L}" y1="${Y(30).toFixed(1)}" x2="${L + pw}" y2="${Y(30).toFixed(1)}" stroke="#3b82f6" stroke-width="1" stroke-dasharray="5 4" opacity="0.75"/>
+  <path d="${area}" fill="url(#mt-area-${m.id})"/>
+  <path d="${line}" fill="none" stroke="url(#mt-line-${m.id})" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  ${yTicks}${xTicks}${marks}
+</svg>`;
+  }
+
+  /* ---------- 各区块渲染 ---------- */
+  function renderLegend(method) {
+    const th = method.thresholds || [];
+    const items = th.map(t => {
+      const cls = t.side === 'buy' ? 'buy' : 'sell';
+      return `<span class="temp-lg-item ${cls}"><span class="temp-lg-bullet" style="background:${cls === 'buy' ? '#ef4444' : '#3b82f6'}"></span>${esc(t.label)}</span>`;
+    }).join('');
+    const caveats = (method.caveats || []).map(c => `<span class="temp-lg-item caveat">${esc(c)}</span>`).join('');
+    $('tempLegend').innerHTML = items + caveats;
+  }
+
+  function renderMethod(method) {
+    const ul = (arr) => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
+    $('tempMethodPanel').innerHTML = `
+      <b>${esc(method.name)}</b>
+      <span class="temp-formula">${esc(method.formula)}</span>
+      <div>${esc(method.formula_note)}</div>
+      <ul>
+        <li><b>A股标的池：</b>${esc(method.universe_a)}</li>
+        <li><b>港股 / 美股：</b>${esc(method.universe_other)}</li>
+        <li><b>滚动窗口：</b>${esc(method.window)}</li>
+        <li><b>取值范围：</b>${esc(method.range)}</li>
+        <li><b>分档参考：</b>${esc(method.extra)}</li>
+        <li><b>来源：</b>${esc(method.reference)}</li>
+      </ul>
+      <div style="color:#f59e0b;">⚠️ 该口径为公开资料整理，本站未接入实时估值数据源；下方数值与走势均为示例演示。</div>`;
+  }
+
+  function renderHistory(idx) {
+    const m = DATA.markets[idx];
+    const h = m.history || {};
+    const box = $('tempHistory');
+    box.style.setProperty('--hist-bar', m.bar);
+    box.classList.add('open');
+    const W = Math.max(320, Math.round(box.clientWidth - 32));
+    box.innerHTML = `
+      <div class="temp-hist-head">
+        <div class="temp-hist-title">${esc(m.short)} 十年温度走势</div>
+        <div class="temp-hist-range">${esc(h.start || '')} — ${esc(h.end || '')} ｜ 示意形态</div>
+      </div>
+      <div class="temp-hist-stats">
+        <span>最高 <b class="hi">${Number(h.high || 0).toFixed(2)}°</b> ${esc(h.high_date || '')}</span>
+        <span>最低 <b class="lo">${Number(h.low || 0).toFixed(2)}°</b> ${esc(h.low_date || '')}</span>
+        <span>均值 <b>${Number(h.mean || 0).toFixed(2)}°</b></span>
+        <span>≥50° <b>${h.ge50 != null ? h.ge50 : '--'}</b> 期</span>
+        <span>&lt;30° <b>${h.lt30 != null ? h.lt30 : '--'}</b> 期</span>
+      </div>
+      <div class="temp-hist-chart">${historySvg(m, W)}</div>
+      <div class="temp-hist-legend">
+        <span><i style="border-color:#ef4444"></i>50° 卖出线</span>
+        <span><i style="border-color:#3b82f6"></i>30° 买入线</span>
+      </div>
+      <div class="temp-hist-note">${esc(h.note || '')} ${esc(DATA.series_note || '')}</div>`;
+  }
+
+  function closeHistory() {
+    const box = $('tempHistory');
+    box.classList.remove('open');
+    box.innerHTML = '';
+  }
+
+  /* ---------- 动画 ---------- */
+  function setLiquid(col, v) {
+    const y = yOf(v);
+    col.setAttribute('y', y.toFixed(2));
+    col.setAttribute('height', Math.max(0, G.bottom - y).toFixed(2));
+  }
+
+  function animateAll() {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dur = reduce ? 0 : 1250;
+    document.querySelectorAll('#tempGrid .temp-card').forEach((card, i) => {
+      const m = DATA.markets[i];
+      const num = card.querySelector('.temp-num');
+      const col = card.querySelector('.temp-liquid-col');
+      if (!m || !num || !col) return;
+      if (!dur) { num.textContent = m.value.toFixed(2); setLiquid(col, m.value); return; }
+      let start = null;
+      const step = ts => {
+        if (start === null) start = ts;
+        const p = Math.min(1, (ts - start) / (dur + i * 110));
+        const e = 1 - Math.pow(1 - p, 3);
+        num.textContent = (m.value * e).toFixed(2);
+        setLiquid(col, m.value * e);
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /* ---------- 交互 ---------- */
+  function attach() {
+    const cards = Array.from(document.querySelectorAll('#tempGrid .temp-card'));
+    const toggle = idx => {
+      if (activeIdx === idx) {
+        cards[idx].classList.remove('is-active');
+        cards[idx].setAttribute('aria-expanded', 'false');
+        cards[idx].querySelector('.temp-card-hint').textContent = '点击查看十年温度走势 ›';
+        closeHistory();
+        activeIdx = -1;
+        return;
+      }
+      cards.forEach((c, i) => {
+        c.classList.toggle('is-active', i === idx);
+        c.setAttribute('aria-expanded', i === idx ? 'true' : 'false');
+        c.querySelector('.temp-card-hint').textContent = i === idx ? '点击收起走势 ‹' : '点击查看十年温度走势 ›';
+      });
+      activeIdx = idx;
+      renderHistory(idx);
+    };
+    cards.forEach((c, i) => {
+      c.addEventListener('click', () => toggle(i));
+      c.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(i); }
+      });
+    });
+
+    const btn = $('tempMethodBtn');
+    const panel = $('tempMethodPanel');
+    if (btn && panel) {
+      btn.addEventListener('click', () => {
+        const open = panel.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.textContent = open ? '收起口径' : '计算口径';
+      });
+    }
+
+    // 容器宽度变化时重绘走势图（保持展开状态），避免 viewBox 与容器不匹配
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (activeIdx < 0) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderHistory(activeIdx), 160);
+    });
+  }
+
+  /* ---------- 启动 ---------- */
+  function boot() {
+    const root = $('marketTemperature');
+    if (!root) return;
+    pickData().then(d => {
+      DATA = (d && d.markets && d.markets.length) ? d : FALLBACK;
+      const upd = $('tempUpdateTime');
+      if (upd) upd.textContent = '示例快照 · ' + (DATA.update_time || '--');
+      $('tempGrid').innerHTML = DATA.markets.map(cardHtml).join('');
+      renderLegend(DATA.method || {});
+      renderMethod(DATA.method || {});
+      const dis = $('tempDisclaimer');
+      if (dis) dis.textContent = '⚠️ ' + (DATA.disclaimer || '') + ' ' + (DATA.data_note || '');
+      attach();
+      animateAll();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
