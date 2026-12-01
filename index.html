@@ -328,6 +328,7 @@ tbody tr:hover { background: var(--bg-hover); }
 .back-btn:hover { color: var(--accent); border-color: var(--accent); }
 </style>
 <link rel="stylesheet" href="market-temperature.css">
+<link rel="stylesheet" href="ratio-signal.css">
 </head>
 <body>
 
@@ -368,6 +369,37 @@ tbody tr:hover { background: var(--bg-hover); }
       <div class="temp-legend" id="tempLegend"></div>
       <div class="temp-panel" id="tempMethodPanel"></div>
       <div class="temp-disclaimer" id="tempDisclaimer"></div>
+    </div>
+
+    <!-- 价值成长轮动 · 比值信号（核心信号图，类名全部 rs- 前缀） -->
+    <div class="rs-hero" id="rsHero">
+      <div class="rs-head">
+        <div>
+          <div class="rs-head-title"><span class="rs-head-mark"></span>价值成长轮动 · 比值信号
+            <span class="rs-state" id="rsState">--</span>
+          </div>
+          <div class="rs-head-sub" id="rsHeadSub">创业板指 / 中证红利 · --</div>
+        </div>
+        <div class="rs-ranges">
+          <button type="button" class="rs-range-btn active" data-range="all">全部</button>
+          <button type="button" class="rs-range-btn" data-range="3y">近 3 年</button>
+          <button type="button" class="rs-range-btn" data-range="1y">近 1 年</button>
+        </div>
+      </div>
+      <div class="rs-stats" id="rsStats"></div>
+      <div class="rs-chart" id="rsChart">
+        <div class="rs-svg-wrap"></div>
+        <div class="rs-tooltip" id="rsTip"></div>
+      </div>
+      <div class="rs-legend">
+        <span><i style="border-color:#ef4444"></i>0.62 上轨 → 切中证红利</span>
+        <span><i style="border-color:#1d9e75"></i>0.40 下轨 → 切创业板指</span>
+        <span><span class="dot" style="background:#ef4444"></span>上穿调仓点</span>
+        <span><span class="dot" style="background:#1d9e75"></span>下穿调仓点</span>
+        <span><span class="dot" style="background:#58a6ff"></span>当前比值</span>
+      </div>
+      <div class="rs-note" id="rsNote"></div>
+      <div class="rs-disclaimer" id="rsDisclaimer"></div>
     </div>
 
     <div class="card">
@@ -1193,6 +1225,7 @@ window.addEventListener('resize', () => {
 init();
 </script>
 <script src="market-temperature.js"></script>
+<script src="ratio-signal.js"></script>
 
 </body>
 </html>
