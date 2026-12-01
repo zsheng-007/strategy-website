@@ -224,7 +224,7 @@ GitHub Actions 页面 → 对应工作流 → `···` → Disable workflow；�
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| `scripts/maintenance.py`、`maintenance/config.json`、`requirements.txt`、`docs/`、`README.md`、`maintenance.cmd`、`.gitignore`、`data/maintenance/status.json` | ✅ 已上线 | 远端 `main` = `0c9b0c6`，Pages 已构建，站点内容未变动 |
+| `scripts/maintenance.py`、`maintenance/config.json`、`requirements.txt`、`docs/`、`README.md`、`maintenance.cmd`、`.gitignore`、`data/maintenance/status.json` | ✅ 已上线 | 远端 `main` 已包含上述全部维护文件（自 `948e041` 起），Pages 已构建，站点内容未变动 |
 | `.github/workflows/maintenance.yml`、`healthcheck.yml` | ⚠️ 待推送 | 提交 `aa3d0e2` 已在本地，**push 被 GitHub 403 拒绝：token 缺 `Workflows: Read and write`** |
 | 本地定时巡检 | ✅ 已生效 | WorkBuddy 定时任务「站点维护巡检（每日 09:00）」，不依赖 GitHub 权限 |
 
