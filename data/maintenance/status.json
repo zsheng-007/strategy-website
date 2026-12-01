@@ -1,22 +1,18 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-01 11:25:53+0800",
+  "updated_at": "2026-12-01 11:26:22+0800",
   "overall": "WARN",
   "last_run": {
     "source": "local",
     "tasks": [
-      "config",
-      "health",
-      "deps",
-      "security",
-      "cert"
+      "config"
     ],
-    "duration_s": 23.0,
+    "duration_s": 0.0,
     "counts": {
-      "OK": 27,
-      "WARN": 6,
+      "OK": 6,
+      "WARN": 1,
       "FAIL": 0,
-      "SKIP": 2
+      "SKIP": 0
     },
     "python": "3.13.14"
   },
@@ -28,37 +24,6 @@
       "warned": [
         "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
       ]
-    },
-    "health": {
-      "status": "WARN",
-      "checks": 15,
-      "failed": [],
-      "warned": [
-        "UPDATE_WARNINGS: 上次日更 1 个环节未成功: ['多元配置']",
-        "STRATEGY_STALE: multi_asset 停更 30 个交易日（末日 2026-10-19） ［已知问题，抑制至 2026-12-15］"
-      ]
-    },
-    "deps": {
-      "status": "WARN",
-      "checks": 6,
-      "failed": [],
-      "warned": [
-        "INSTALLED: 当前环境缺少依赖 ['pandas', 'numpy', 'requests']（CI 会安装，本地仅影响回测脚本）",
-        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0",
-        "CDN_SRI: ECharts 外链未加 integrity（SRI），CDN 被篡改时无法拦截"
-      ]
-    },
-    "security": {
-      "status": "OK",
-      "checks": 5,
-      "failed": [],
-      "warned": []
-    },
-    "cert": {
-      "status": "OK",
-      "checks": 2,
-      "failed": [],
-      "warned": []
     }
   },
   "history": [
@@ -189,6 +154,30 @@
         "security": "OK",
         "cert": "OK"
       }
+    },
+    {
+      "at": "2026-12-01 11:26:22+0800",
+      "overall": "OK",
+      "source": "local",
+      "statuses": {
+        "backup": "OK"
+      }
+    },
+    {
+      "at": "2026-12-01 11:26:22+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "config": "WARN"
+      }
+    }
+  ],
+  "backups": [
+    {
+      "name": "data-20261201-112622.tar.gz",
+      "bytes": 83218,
+      "sha256": "f59774d37dc26696b7326704052bb0977bca053fe67fba072a980d461d38b884",
+      "at": "2026-12-01T11:26:22"
     }
   ]
 }
