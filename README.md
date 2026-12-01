@@ -44,6 +44,29 @@
 - **频率**：日频（每个交易日收盘后15:30 CST自动更新）
 - **方式**：GitHub Actions定时任务自动拉取行情、更新净值、提交到仓库
 - **数据源**：腾讯行情API
+- **闸门**：更新末尾内置 `audit_data.py --strict`，一致性不通过则不提交（避免脏数据上线）
+
+## 自动化维护
+
+日常检查、备份、清理、证书到期与告警由 `scripts/maintenance.py` + 两个工作流承担，配置集中在 `maintenance/config.json`。
+
+| 任务 | 频率（北京时间） | 说明 |
+|---|---|---|
+| 站点维护巡检 | 每日 03:15 | 配置自检 + 健康检查（本地/线上/数据新鲜度/单策略陈旧度）+ 依赖安全 + 证书 |
+| 数据备份 / 清理 | 每周一 02:45 | 带 MANIFEST 与 SHA256 的 tar.gz 备份、日志与临时文件清理 |
+| 线上存活探测 | 每 6 小时 | 只读探测 17 个线上资源与 Pages 构建状态 |
+
+```bash
+python scripts/maintenance.py --task all            # 全量巡检
+python scripts/maintenance.py --task health --offline   # 离线检查
+python scripts/maintenance.py --task backup         # 备份
+python scripts/maintenance.py --restore latest      # 恢复（失败自动回滚）
+python scripts/maintenance.py --list-backups        # 列备份
+```
+
+Windows 也可双击 `maintenance.cmd`（支持 `health` / `backup` / `cleanup` / `restore` 等参数）。
+运行日志在 `logs/`（不入库），状态与 20 次历史在 `data/maintenance/status.json`。
+完整清单、频率配置、告警规则与回滚手册见 [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)。
 
 ## 项目结构
 
@@ -71,9 +94,16 @@ strategy-website/
 │   ├── update_daily.py         # 日频更新脚本
 │   ├── metrics_from_nav.py     # 指标唯一口径
 │   ├── reconcile_metrics.py    # 数据一致性收口（幂等）
-│   └── audit_data.py           # 一致性审计（--strict）
+│   ├── audit_data.py           # 一致性审计（--strict）
+│   └── maintenance.py          # 维护入口（巡检/备份/清理/恢复，纯标准库）
+├── maintenance/
+│   └── config.json             # 维护配置（频率/阈值/保留/通知/已知问题）
 ├── .github/workflows/
-│   └── daily_update.yml        # GitHub Actions定时任务
+│   ├── daily_update.yml        # 日更定时任务
+│   ├── maintenance.yml         # 每日巡检 + 每周备份清理
+│   └── healthcheck.yml         # 每 6 小时线上存活探测
+├── requirements.txt            # 依赖基线（精确固定）
+├── maintenance.cmd             # Windows 本地一键维护
 └── README.md
 ```
 

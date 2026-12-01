@@ -2,3 +2,9 @@
 __pycache__/
 .DS_Store
 *.log
+
+# 维护机制产出（不入库，避免仓库膨胀与噪声）
+backups/
+logs/
+.maintenance/
+.pytest_cache/

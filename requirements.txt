@@ -1,0 +1,13 @@
+# 运行依赖基线（仅数据回测 / 日更脚本需要）
+#
+# 说明：
+#   - scripts/maintenance.py、scripts/audit_data.py、scripts/metrics_from_nav.py、
+#     scripts/reconcile_metrics.py 都是纯标准库实现，装不装这些包都能跑。
+#   - 版本与本地回测验证环境一致（pandas 3.1.1 / numpy 2.5.5 / requests 2.34.2），
+#     避免"CI 装最新版 → 指标口径悄悄变化"。
+#   - 升级流程：本地跑 scripts/maintenance.py --task deps 看 OSV 结果 → 改此文件 →
+#     CI 日更跑通且 audit_data.py --strict 通过后再合并。
+
+pandas==3.1.1
+numpy==2.5.5
+requests==2.34.2

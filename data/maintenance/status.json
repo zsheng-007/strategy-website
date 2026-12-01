@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-01 11:19:54+0800",
+  "overall": "WARN",
+  "last_run": {
+    "source": "local",
+    "tasks": [
+      "config",
+      "health",
+      "deps",
+      "security",
+      "cert"
+    ],
+    "duration_s": 24.2,
+    "counts": {
+      "OK": 27,
+      "WARN": 7,
+      "FAIL": 0,
+      "SKIP": 2
+    },
+    "python": "3.13.14"
+  },
+  "tasks": {
+    "config": {
+      "status": "WARN",
+      "checks": 7,
+      "failed": [],
+      "warned": [
+        "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
+      ]
+    },
+    "health": {
+      "status": "WARN",
+      "checks": 16,
+      "failed": [],
+      "warned": [
+        "UPDATE_WARNINGS: 上次日更 1 个环节未成功: ['多元配置']",
+        "STRATEGY_STALE: multi_asset 停更 30 个交易日（末日 2026-10-19） ［已知问题，抑制至 2026-12-15］",
+        "LIVE_SLOW: 1 个资源响应偏慢: ['data/value_growth_ratio.json=6878ms']"
+      ]
+    },
+    "deps": {
+      "status": "WARN",
+      "checks": 6,
+      "failed": [],
+      "warned": [
+        "INSTALLED: 当前环境缺少依赖 ['pandas', 'numpy', 'requests']（CI 会安装，本地仅影响回测脚本）",
+        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0",
+        "CDN_SRI: ECharts 外链未加 integrity（SRI），CDN 被篡改时无法拦截"
+      ]
+    },
+    "security": {
+      "status": "OK",
+      "checks": 5,
+      "failed": [],
+      "warned": []
+    },
+    "cert": {
+      "status": "OK",
+      "checks": 2,
+      "failed": [],
+      "warned": []
+    }
+  },
+  "history": [
+    {
+      "at": "2026-12-01 11:16:34+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "config": "WARN"
+      }
+    },
+    {
+      "at": "2026-12-01 11:16:37+0800",
+      "overall": "FAIL",
+      "source": "local",
+      "statuses": {
+        "health": "FAIL"
+      }
+    },
+    {
+      "at": "2026-12-01 11:16:58+0800",
+      "overall": "FAIL",
+      "source": "local",
+      "statuses": {
+        "health": "FAIL"
+      }
+    },
+    {
+      "at": "2026-12-01 11:17:31+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "health": "WARN"
+      }
+    },
+    {
+      "at": "2026-12-01 11:17:34+0800",
+      "overall": "OK",
+      "source": "local",
+      "statuses": {
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-01 11:17:34+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "security": "WARN"
+      }
+    },
+    {
+      "at": "2026-12-01 11:17:44+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "deps": "WARN"
+      }
+    },
+    {
+      "at": "2026-12-01 11:18:26+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "config": "WARN"
+      }
+    },
+    {
+      "at": "2026-12-01 11:19:02+0800",
+      "overall": "OK",
+      "source": "local",
+      "statuses": {
+        "cleanup": "OK"
+      }
+    },
+    {
+      "at": "2026-12-01 11:19:26+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "config": "WARN",
+        "health": "WARN",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-01 11:19:54+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "config": "WARN",
+        "health": "WARN",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "site": {
+    "name": "志胜投资策略网站",
+    "url": "https://zsheng-007.github.io/strategy-website/",
+    "repo": "zsheng-007/strategy-website",
+    "branch": "main",
+    "timezone": "Asia/Shanghai",
+    "hosting": "GitHub Pages（静态托管，无自建服务器）"
+  },
+
+  "schedule": {
+    "_说明": "cron 一律用 UTC 书写；cst 仅供人阅读。workflow 字段用于 config 自检（校验工作流文件里的 cron 与本配置一致）。",
+    "daily_health": {
+      "cron_utc": "15 19 * * *",
+      "cst": "每日 03:15（避开 15:30 日更与 Pages 构建窗口）",
+      "workflow": ".github/workflows/maintenance.yml",
+      "tasks": ["config", "health", "deps", "security", "cert"]
+    },
+    "weekly_backup": {
+      "cron_utc": "45 18 * * 0",
+      "cst": "每周一 02:45",
+      "workflow": ".github/workflows/maintenance.yml",
+      "tasks": ["backup", "cleanup"]
+    },
+    "uptime_probe": {
+      "cron_utc": "0 */6 * * *",
+      "cst": "每 6 小时（00/06/12/18 点）",
+      "workflow": ".github/workflows/healthcheck.yml",
+      "tasks": ["health"]
+    },
+    "data_update": {
+      "cron_utc": "30 7 * * 1-5",
+      "cst": "交易日 15:30 后（现有日更任务，本机制不改动它）",
+      "workflow": ".github/workflows/daily_update.yml",
+      "tasks": ["update_daily"]
+    }
+  },
+
+  "thresholds": {
+    "stale_warn_weekdays": 3,
+    "stale_fail_weekdays": 5,
+    "strategy_stale_warn_weekdays": 3,
+    "strategy_stale_fail_weekdays": 10,
+    "slow_response_warn_ms": 3000,
+    "slow_response_fail_ms": 12000,
+    "max_single_file_mb": 5,
+    "max_data_dir_mb": 60,
+    "min_asset_bytes": 500,
+    "live_diff_warn_hours": 6
+  },
+
+  "static_strategies": {
+    "value_growth_rotation_2": "独立回测快照，由本地 index_prices.csv 生成，不在日更链路内，陈旧属预期"
+  },
+
+  "known_issues": [
+    {
+      "match": "health/STRATEGY_STALE",
+      "reason": "多元配置（跨境ETF）日更仅取到 4 只标的（需≥5），自 2026-10-19 停更，属已登记待修问题",
+      "until": "2026-12-15",
+      "level": "WARN"
+    }
+  ],
+  "known_issues_note": "登记已知问题并把告警降级，到期（until）后自动恢复原级别，避免长期红榜造成告警疲劳。",
+
+  "backup": {
+    "dir": "backups",
+    "include": ["data", "maintenance/config.json", "requirements.txt"],
+    "keep": 14,
+    "verify_json": true,
+    "pre_restore_snapshot": true
+  },
+
+  "cleanup": {
+    "temp_globs": ["_*.html", "_*.png", "_*.jpg", "_*.json", "_*.txt", "_*.py", "_*.csv", "_*.log"],
+    "temp_dirs": ["__pycache__", ".maintenance/tmp", ".pytest_cache"],
+    "logs_keep_days": 30,
+    "backups_keep_days": 120,
+    "protect_tracked": true,
+    "_说明": "只清理仓库根目录匹配上述模式且未被 git 跟踪的文件；data/ 与 scripts/ 永不参与清理。"
+  },
+
+  "cert": {
+    "hosts": [
+      { "host": "zsheng-007.github.io", "port": 443, "warn_days": 21, "fail_days": 7 }
+    ],
+    "domains": [
+      {
+        "host": "zsheng-007.github.io",
+        "rdap": false,
+        "note": "GitHub 托管的 *.github.io 子域，无独立注册到期日，仅监控 TLS 证书"
+      }
+    ],
+    "_说明": "若以后绑定自有域名，把 rdap 改为 true 并把域名加进 hosts，即可自动查注册到期（rdap.org）。"
+  },
+
+  "deps": {
+    "requirements": "requirements.txt",
+    "osv_lookup": true,
+    "npm_packages": ["echarts"],
+    "python_eol_warn_days": 180,
+    "_说明": "osv_lookup 走 https://api.osv.dev 漏洞库；npm_packages 用于比对首页 CDN 引用的前端库版本。"
+  },
+
+  "security": {
+    "scan_ext": [".py", ".js", ".html", ".css", ".json", ".yml", ".yaml", ".md", ".cmd", ".bat", ".sh"],
+    "skip_dirs": [".git", "backups", "logs", ".maintenance", "node_modules", "__pycache__", ".venv"],
+    "max_scan_bytes": 1048576,
+    "patterns": {
+      "github_pat": "github_pat_[A-Za-z0-9_]{20,}",
+      "ghp_token": "ghp_[A-Za-z0-9]{30,}",
+      "aws_key": "AKIA[0-9A-Z]{16}",
+      "private_key": "-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----",
+      "slack_token": "xox[baprs]-[0-9A-Za-z-]{10,}",
+      "generic_key": "(?i)(api[_-]?key|secret[_-]?key|access[_-]?token)\\s*[:=]\\s*['\\\"][0-9A-Za-z_\\-]{20,}['\\\"]"
+    }
+  },
+
+  "notify": {
+    "webhook_env": "NOTIFY_WEBHOOK",
+    "notify_on": ["FAIL", "RECOVERED", "WEEKLY"],
+    "dedupe_minutes": 720,
+    "max_chars": 1600,
+    "_说明": "复用日更已配置的企业微信/钉钉/飞书 webhook；未配置时退化为工作流失败注解 + 日志。"
+  },
+
+  "market_holidays": [
+    "2026-01-01", "2026-01-02",
+    "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20",
+    "2026-04-06",
+    "2026-05-01", "2026-05-04", "2026-05-05",
+    "2026-06-19",
+    "2026-09-25",
+    "2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07",
+    "2027-01-01"
+  ]
+}
