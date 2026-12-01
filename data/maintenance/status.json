@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-01 11:24:15+0800",
+  "updated_at": "2026-12-01 11:25:53+0800",
   "overall": "WARN",
   "last_run": {
     "source": "local",
@@ -11,10 +11,10 @@
       "security",
       "cert"
     ],
-    "duration_s": 22.3,
+    "duration_s": 23.0,
     "counts": {
       "OK": 27,
-      "WARN": 7,
+      "WARN": 6,
       "FAIL": 0,
       "SKIP": 2
     },
@@ -31,12 +31,11 @@
     },
     "health": {
       "status": "WARN",
-      "checks": 16,
+      "checks": 15,
       "failed": [],
       "warned": [
         "UPDATE_WARNINGS: 上次日更 1 个环节未成功: ['多元配置']",
-        "STRATEGY_STALE: multi_asset 停更 30 个交易日（末日 2026-10-19） ［已知问题，抑制至 2026-12-15］",
-        "LIVE_SLOW: 1 个资源响应偏慢: ['data/benchmarks/sp500.json=3221ms']"
+        "STRATEGY_STALE: multi_asset 停更 30 个交易日（末日 2026-10-19） ［已知问题，抑制至 2026-12-15］"
       ]
     },
     "deps": {
@@ -161,6 +160,26 @@
     },
     {
       "at": "2026-12-01 11:24:15+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "config": "WARN",
+        "health": "WARN",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-01 11:25:12+0800",
+      "overall": "WARN",
+      "source": "local",
+      "statuses": {
+        "health": "WARN"
+      }
+    },
+    {
+      "at": "2026-12-01 11:25:53+0800",
       "overall": "WARN",
       "source": "local",
       "statuses": {
