@@ -9,30 +9,37 @@
   /* ---------- 精简兜底（fetch 与内联数据都不可用时保底显示） ---------- */
   const FALLBACK = {
     schema: 'market-temperature/v1',
-    update_time: '2026/11',
-    data_note: '示例快照：数值依据参考图复刻，仅用于组件展示，非实时温度、非投资建议。',
+    update_time: '2026/12/01',
+    data_note: '转录快照：数值逐项转录自「望京博格的市场温度计」2026/12/01 收盘图（数据来源 Wind），非实时接口数据；十年走势为示意形态。不构成投资建议。',
     method: {
       name: '市场温度（估值分位等权法）',
       formula: 'T = ( 1 / N ) × Σ percentile_10y( PE_TTM_i ) × 100',
-      formula_note: '各标的当日 PE(TTM) 在近 10 年历史序列中的百分位，乘以 100 换算为 0~100 度。',
-      universe_a: '申万 31 个一级行业 + 6 个宽基指数（上证50、沪深300、中证500、深证100、创业板指、中证1000），共 37 个标的等权。',
-      universe_other: '港股 7 个标的、美股 12 个标的，口径与 A 股不同，三者不宜直接横向比较。',
-      window: '滚动近 10 年：每个交易日以当日为终点向前推 10 年重算分位。',
-      range: '0~100 度；历史最高曾近 90 度，最低约 7 度。',
+      formula_note: '各标的当日 PE(TTM) 在近 10 年历史序列中的百分位，乘以 100 换算为 0~100 度；37 个（A股）/ 7 个（港股）分位数等权算术平均，不是市值加权。',
+      universe_a: '申万 31 个一级行业 + 6 个宽基指数：中证A500(000510.SH)、上证50、沪深300、中证500、创业板指、中证1000，共 37 个标的等权。',
+      universe_other: '港股 7 个标的（含港股通非银 931024.CSI）；美股 12 个标的（原图未逐一列明）。三者标的池与采样节奏不同，不宜直接横向比较。',
+      window: '滚动近 10 年：每个交易日以当日为终点向前推 10 年重算分位；分位数须逐标的逐日单问，区间批量查询会系统性偏高 15~27 度。',
+      range: '0~100 度；A股近十年最高 71.64°（2026-02）、最低 8.45°（2018-12）。',
       thresholds: [
         { value: 30, label: '30 度以下 开始买入（可提高仓位）', side: 'buy' },
         { value: 50, label: '50 度以上 开始卖出（不可提高仓位）', side: 'sell' }
       ],
-      extra: '20 度以下可加倍买入，30~50 度之间正常定投/持有，50 度以上停止定投或逐步减仓。',
+      extra: '30 度以下开始买入（可提高仓位），50 度以上开始卖出（不可提高仓位）；20 度以下可加倍买入，30~50 度之间正常定投/持有。',
       caveats: ['「开始买入」≠ 直接满仓', '「开始卖出」≠ 立刻清仓'],
-      reference: '参考微信公众号「望京博格」市场温度计及公开报道整理；实际口径以原作者每日发布为准。'
+      rules: [
+        '等权，不是市值加权；',
+        '新指数样本不足 120 个交易日不进均值；',
+        '港股标的池由 2 只扩展至 7 只，曲线两端不完全可比；',
+        '历史序列只补新点，末点必须等于当日快照等权平均；',
+        '美股按年采样，与 A股/港股日频口径不同。'
+      ],
+      reference: '参考微信公众号「望京博格」市场温度计；标的清单与硬规则依据本地技能 wj-bogle-market-thermometer（44 标的定版）。'
     },
-    disclaimer: '本组件为研究与教育用途的界面复刻演示，不构成投资建议，不推荐任何标的、不给出买卖点或目标价、不承诺收益。示意走势与回测均不等于实盘。',
-    series_note: '示意形态，非真实历史温度序列。',
+    disclaimer: '本组件为研究与教育用途，不构成投资建议，不推荐任何标的、不给出买卖点或目标价、不承诺收益。当期数值为截图转录，十年走势为示意形态，均不等于实盘；温度是估值位置的模糊刻度，不是点位预测。',
+    series_note: 'history.series 为按参考图轮廓重建的月频示意形态（非真实历史温度序列）；真实历史采样点另存于 real_history。',
     markets: [
-      { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 48.75, delta: 2.67, strategy: '持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/11', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.39, ge50: 32, lt30: 9, note: '37 个标的口径测定，全程可比。', series: [] } },
-      { id: 'hk', name: '港股市场温度', short: '港股', universe_label: '7个标的', value: 23.36, delta: 1.46, strategy: '可逐步买入', color: '#17a398', liquid_dark: '#0c837c', liquid_light: '#3ac9b7', bar: '#3b82f6', top_from: '#3b82f6', top_to: '#5eead4', history: { start: '2016/12', end: '2026/11', high: 87.37, high_date: '2020-12', low: 15.53, low_date: '2022-08', mean: 40.71, ge50: 26, lt30: 33, note: '标的由 2 只扩展至 7 只，早期与当前不完全可比。', series: [] } },
-      { id: 'us', name: '美股市场温度', short: '美股', universe_label: '12个标的', value: 41.23, delta: -0.00, strategy: '持有观察', color: '#5bae3f', liquid_dark: '#3d8a28', liquid_light: '#8ed05a', bar: '#7c3aed', top_from: '#7c3aed', top_to: '#a5b4fc', history: { start: '2016/12', end: '2026/11', high: 79.86, high_date: '2020-12', low: 17.16, low_date: '2018-12', mean: 45.91, ge50: 5, lt30: 2, note: '按年末采样，每年最后一个点。', series: [] } }
+      { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 47.83, delta: -0.92, strategy: '常温 · 持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/12', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.41, ge50: 32, lt30: 9, note: '37 个标的口径固定，全程可比。', series: [] } },
+      { id: 'hk', name: '港股市场温度', short: '港股', universe_label: '7个标的', value: 23.62, delta: 0.26, strategy: '低温 · 可逐步买入', color: '#17a398', liquid_dark: '#0c837c', liquid_light: '#3ac9b7', bar: '#3b82f6', top_from: '#3b82f6', top_to: '#5eead4', history: { start: '2016/12', end: '2026/12', high: 87.37, high_date: '2020-12', low: 15.53, low_date: '2020-03', mean: 40.50, ge50: 26, lt30: 34, note: '标的由 2 只增至 7 只，早期与当前不完全可比。', series: [] } },
+      { id: 'us', name: '美股市场温度', short: '美股', universe_label: '12个标的', value: 41.58, delta: 0.02, strategy: '常温 · 持有观察', color: '#5bae3f', liquid_dark: '#3d8a28', liquid_light: '#8ed05a', bar: '#7c3aed', top_from: '#7c3aed', top_to: '#a5b4fc', history: { start: '2016/12', end: '2026/12', high: 79.86, high_date: '2020-12', low: 17.16, low_date: '2018-12', mean: 45.75, ge50: 5, lt30: 2, note: '按年采样，每年末一个点，末点为当日温度值。', series: [] } }
     ]
   };
 
@@ -191,6 +198,12 @@
 
   function renderMethod(method) {
     const ul = (arr) => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
+    const rules = (method.rules || []).map(x => `<li>${esc(x)}</li>`).join('');
+    const ver = (DATA && DATA.verification) || {};
+    const usBad = ver.results && ver.results.us && ver.results.us.consistent === false;
+    const verNote = usBad
+      ? `<div style="color:#f59e0b;margin-top:6px;">⚠️ 本次核对：A股 48.75−0.92=47.83、港股 23.36+0.26=23.62 均完全自洽；美股 41.23→41.58 相差 +0.35°，但当日图标注「较上一交易日 +0.02°」（反推上日应为 41.56°），两者不自洽，已按最新截图转录并标记待核。可能源于美股按年采样 / 标的池季节调整 / 两图非相邻交易日。</div>`
+      : '';
     $('tempMethodPanel').innerHTML = `
       <b>${esc(method.name)}</b>
       <span class="temp-formula">${esc(method.formula)}</span>
@@ -203,7 +216,9 @@
         <li><b>分档参考：</b>${esc(method.extra)}</li>
         <li><b>来源：</b>${esc(method.reference)}</li>
       </ul>
-      <div style="color:#f59e0b;">⚠️ 该口径为公开资料整理，本站未接入实时估值数据源；下方数值与走势均为示例演示。</div>`;
+      ${rules ? `<div style="margin-top:6px;"><b>编制硬规则（技能定版）：</b></div><ul>${rules}</ul>` : ''}
+      <div style="color:#f59e0b;">⚠️ 当期数值为 2026/12/01 收盘截图逐项转录（数据来源 Wind），非实时估值接口；「十年温度走势」折线为示意形态，真实历史采样点另存于数据文件 real_history。本组件未接入金融数据 MCP，无法自动重算分位。</div>
+      ${verNote}`;
   }
 
   function renderHistory(idx) {
@@ -321,7 +336,7 @@
     pickData().then(d => {
       DATA = (d && d.markets && d.markets.length) ? d : FALLBACK;
       const upd = $('tempUpdateTime');
-      if (upd) upd.textContent = '示例快照 · ' + (DATA.update_time || '--');
+      if (upd) upd.textContent = '收盘转录 · ' + (DATA.data_as_of || DATA.update_time || '--') + ' · Wind';
       $('tempGrid').innerHTML = DATA.markets.map(cardHtml).join('');
       renderLegend(DATA.method || {});
       renderMethod(DATA.method || {});
