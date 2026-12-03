@@ -9,9 +9,11 @@
   /* ---------- 精简兜底（fetch 与内联数据都不可用时保底显示） ---------- */
   const FALLBACK = {
     schema: 'market-temperature/v1',
-    update_time: '2026/12/01',
-    data_note: '转录快照：数值逐项转录自「望京博格的市场温度计」2026/12/01 收盘图（数据来源 Wind），非实时接口数据；十年走势为示意形态。不构成投资建议。',
+    update_label: 'A股/港股 Wind 接口取数 · 美股转录',
+    update_time: '2026/12/03',
+    data_note: '2026-12-03 起 A股/港股当期温度由 Wind 接口真实取数，美股暂无数据源维持转录；十年走势为示意形态。不构成投资建议。',
     method: {
+      source_note: '2026-12-03 起 A股/港股由 Wind 接口真实取数，美股仍为转录；前端文案由数据文件驱动。',
       name: '市场温度（估值分位等权法）',
       formula: 'T = ( 1 / N ) × Σ percentile_10y( PE_TTM_i ) × 100',
       formula_note: '各标的当日 PE(TTM) 在近 10 年历史序列中的百分位，乘以 100 换算为 0~100 度；37 个（A股）/ 7 个（港股）分位数等权算术平均，不是市值加权。',
@@ -34,12 +36,12 @@
       ],
       reference: '参考微信公众号「望京博格」市场温度计；标的清单与硬规则依据本地技能 wj-bogle-market-thermometer（44 标的定版）。'
     },
-    disclaimer: '本组件为研究与教育用途，不构成投资建议，不推荐任何标的、不给出买卖点或目标价、不承诺收益。当期数值为截图转录，十年走势为示意形态，均不等于实盘；温度是估值位置的模糊刻度，不是点位预测。',
+    disclaimer: '本组件为研究与教育用途，不构成投资建议。A股/港股为 Wind 接口真实取数，美股为截图转录，十年走势为示意形态；温度是估值位置的模糊刻度，不是点位预测。',
     series_note: 'history.series 为按参考图轮廓重建的月频示意形态（非真实历史温度序列）；真实历史采样点另存于 real_history。',
     markets: [
-      { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 47.83, delta: -0.92, strategy: '常温 · 持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/12', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.41, ge50: 32, lt30: 9, note: '37 个标的口径固定，全程可比。', series: [] } },
-      { id: 'hk', name: '港股市场温度', short: '港股', universe_label: '7个标的', value: 23.62, delta: 0.26, strategy: '低温 · 可逐步买入', color: '#17a398', liquid_dark: '#0c837c', liquid_light: '#3ac9b7', bar: '#3b82f6', top_from: '#3b82f6', top_to: '#5eead4', history: { start: '2016/12', end: '2026/12', high: 87.37, high_date: '2020-12', low: 15.53, low_date: '2020-03', mean: 40.50, ge50: 26, lt30: 34, note: '标的由 2 只增至 7 只，早期与当前不完全可比。', series: [] } },
-      { id: 'us', name: '美股市场温度', short: '美股', universe_label: '12个标的', value: 41.58, delta: 0.02, strategy: '常温 · 持有观察', color: '#5bae3f', liquid_dark: '#3d8a28', liquid_light: '#8ed05a', bar: '#7c3aed', top_from: '#7c3aed', top_to: '#a5b4fc', history: { start: '2016/12', end: '2026/12', high: 79.86, high_date: '2020-12', low: 17.16, low_date: '2018-12', mean: 45.75, ge50: 5, lt30: 2, note: '按年采样，每年末一个点，末点为当日温度值。', series: [] } }
+      { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 48.52, delta: 0.69, strategy: '常温 · 持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/12', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.41, ge50: 32, lt30: 9, note: '37 个标的口径固定，全程可比。', series: [] } },
+      { id: 'hk', name: '港股市场温度', short: '港股', universe_label: '7个标的', value: 22.32, delta: -1.30, strategy: '低温 · 可逐步买入', color: '#17a398', liquid_dark: '#0c837c', liquid_light: '#3ac9b7', bar: '#3b82f6', top_from: '#3b82f6', top_to: '#5eead4', history: { start: '2016/12', end: '2026/12', high: 87.37, high_date: '2020-12', low: 15.53, low_date: '2020-03', mean: 40.50, ge50: 26, lt30: 34, note: '标的由 2 只增至 7 只，早期与当前不完全可比。', series: [] } },
+      { id: 'us', name: '美股市场温度', short: '美股', universe_label: '12个标的', value: 41.58, delta: 0.00, strategy: '常温 · 持有观察', color: '#5bae3f', liquid_dark: '#3d8a28', liquid_light: '#8ed05a', bar: '#7c3aed', top_from: '#7c3aed', top_to: '#a5b4fc', history: { start: '2016/12', end: '2026/12', high: 79.86, high_date: '2020-12', low: 17.16, low_date: '2018-12', mean: 45.75, ge50: 5, lt30: 2, note: '按年采样，每年末一个点，末点为当日温度值。', series: [] } }
     ]
   };
 
@@ -122,7 +124,7 @@
       <div class="temp-title">${esc(m.name)}</div>
       <div class="temp-tag">${esc(m.universe_label)}</div>
       <div class="temp-value"><span class="temp-num">0.00</span><span class="temp-unit">℃</span></div>
-      <div class="temp-delta">较上一交易日 <b class="${dCls}">${dTxt}</b></div>
+      <div class="temp-delta">较上一采样点 <b class="${dCls}">${dTxt}</b></div>
       <div class="temp-strategy"><span class="temp-dot"></span>策略 · ${esc(m.strategy)}</div>
       <div class="temp-card-hint">点击查看十年温度走势 ›</div>
     </div>
@@ -200,9 +202,8 @@
     const ul = (arr) => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
     const rules = (method.rules || []).map(x => `<li>${esc(x)}</li>`).join('');
     const ver = (DATA && DATA.verification) || {};
-    const usBad = ver.results && ver.results.us && ver.results.us.consistent === false;
-    const verNote = usBad
-      ? `<div style="color:#f59e0b;margin-top:6px;">⚠️ 本次核对：A股 48.75−0.92=47.83、港股 23.36+0.26=23.62 均完全自洽；美股 41.23→41.58 相差 +0.35°，但当日图标注「较上一交易日 +0.02°」（反推上日应为 41.56°），两者不自洽，已按最新截图转录并标记待核。可能源于美股按年采样 / 标的池季节调整 / 两图非相邻交易日。</div>`
+    const verNote = ver.display_note
+      ? `<div style="color:#f59e0b;margin-top:6px;">⚠️ ${esc(ver.display_note)}</div>`
       : '';
     $('tempMethodPanel').innerHTML = `
       <b>${esc(method.name)}</b>
@@ -217,7 +218,7 @@
         <li><b>来源：</b>${esc(method.reference)}</li>
       </ul>
       ${rules ? `<div style="margin-top:6px;"><b>编制硬规则（技能定版）：</b></div><ul>${rules}</ul>` : ''}
-      <div style="color:#f59e0b;">⚠️ 当期数值为 2026/12/01 收盘截图逐项转录（数据来源 Wind），非实时估值接口；「十年温度走势」折线为示意形态，真实历史采样点另存于数据文件 real_history。本组件未接入金融数据 MCP，无法自动重算分位。</div>
+      <div style="color:#f59e0b;">⚠️ ${esc((DATA.method && DATA.method.source_note) || '')}</div>
       ${verNote}`;
   }
 
@@ -336,7 +337,7 @@
     pickData().then(d => {
       DATA = (d && d.markets && d.markets.length) ? d : FALLBACK;
       const upd = $('tempUpdateTime');
-      if (upd) upd.textContent = '收盘转录 · ' + (DATA.data_as_of || DATA.update_time || '--') + ' · Wind';
+      if (upd) upd.textContent = (DATA.update_label || '收盘转录') + ' · ' + (DATA.data_as_of || DATA.update_time || '--') + ' · Wind';
       $('tempGrid').innerHTML = DATA.markets.map(cardHtml).join('');
       renderLegend(DATA.method || {});
       renderMethod(DATA.method || {});
