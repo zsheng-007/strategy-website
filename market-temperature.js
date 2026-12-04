@@ -338,6 +338,8 @@
       DATA = (d && d.markets && d.markets.length) ? d : FALLBACK;
       const upd = $('tempUpdateTime');
       if (upd) upd.textContent = (DATA.update_label || '收盘转录') + ' · ' + (DATA.data_as_of || DATA.update_time || '--') + ' · Wind';
+      const badge = $('tempBadge');
+      if (badge) badge.textContent = (DATA.update_time || '--') + ' Wind 接口取数';
       $('tempGrid').innerHTML = DATA.markets.map(cardHtml).join('');
       renderLegend(DATA.method || {});
       renderMethod(DATA.method || {});
