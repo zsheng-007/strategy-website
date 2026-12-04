@@ -137,6 +137,8 @@ body {
 }
 .chart-container.large { height: 500px; }
 .chart-container.combo { height: 560px; }
+/* 前三策略合并对比：单图双 grid（上：三条净值+基准，下：三条回撤），画布略高 */
+.chart-container.combo3 { height: 620px; }
 
 /* 策略详细说明 */
 .strategy-desc {
@@ -302,6 +304,7 @@ tbody tr:hover { background: var(--bg-hover); }
   .header-info { display: none; }
   .chart-container { height: 300px; }
   .chart-container.combo { height: 440px; }
+  .chart-container.combo3 { height: 500px; }
 }
 
 /* Note */
@@ -419,8 +422,8 @@ tbody tr:hover { background: var(--bg-hover); }
   <!-- 策略详情 -->
   <div class="section" id="section-detail">
     <div class="card">
-      <div class="card-title">策略详情（全部直接展示）</div>
-      <div class="card-subtitle">每个策略的回测指标、净值曲线、基准对比与回撤曲线依次平铺，点击总览卡片可快速定位</div>
+      <div class="card-title">策略详情（前三策略合并对比 + 全部策略指标与说明）</div>
+      <div class="card-subtitle">前三个同区间策略合并为一张对比图，其余策略保留各自的净值 / 基准 / 回撤三图合一；点击总览卡片可快速定位</div>
     </div>
     <div id="detailBody"></div>
   </div>
@@ -714,8 +717,26 @@ function renderMiniChart(stype) {
 }
 
 // ============================================================
-// 渲染：详情（全部策略直接平铺展示）
+// 渲染：详情（前三策略合并对比 + 其余策略独立平铺）
 // ============================================================
+// 前三策略按「页面实际展示顺序」动态取前三项，避免 summary 顺序调整后写死失效。
+// 这三项共用价值ETF(512040)/成长ETF(159259)，起点均归一化为 1.00，
+// 且当前交易日序列完全一致，因此可合并到一张图里直接比较绝对水平。
+function combo3Keys() {
+  return strategyList().slice(0, 3).map(s => s.strategy_type);
+}
+
+function combo3Label() {
+  return combo3Keys().map(k => (STRATEGY_META[k] || {}).name || k).join(' / ');
+}
+
+function combo3Range() {
+  const k = combo3Keys()[0];
+  const d = STRATEGY_DATA[k];
+  if (!d || !d.nav || !d.nav.length) return '--';
+  return `${d.nav[0].date} ~ ${d.nav[d.nav.length - 1].date}（${d.nav.length} 个交易日）`;
+}
+
 // current_holding / holdings 中的元数据字段，不是持仓权重
 const NON_WEIGHT_KEYS = new Set([
   'date', 'action', 'etf', 'etf2', 'from', 'score', 'weight',
@@ -760,6 +781,21 @@ function renderAllDetails() {
   const body = document.getElementById('detailBody');
   if (!body) return;
   let html = '';
+
+  // 前三策略共用一张净值对比图：同区间、同起点、同标的池。
+  // 原来三张几乎重复的独立图改为一张合并图，信息不丢（基准与回撤都在图内）。
+  html += `
+  <div class="card" id="detail-combo3" style="border-top:3px solid #d4af37;">
+    <div class="detail-header">
+      <div class="card-title" style="color:#d4af37;">前三策略合并对比</div>
+      <span class="badge gold">同区间 · 同起点 · 可直接比较</span>
+    </div>
+    <div class="card-subtitle">${combo3Label()} —— 三者共用价值ETF(512040) 与成长ETF(159259)，起点均归一化为 1.00，因此可直接比较绝对净值水平</div>
+    <div class="note">当前区间：${combo3Range()} ｜ 上图：三条策略净值 + 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：三条策略各自回撤区间 ｜ 点击图例可单独显示或隐藏 ｜ 支持底部缩放拖拽</div>
+    <div id="cb-combo3" class="chart-container combo3"></div>
+  </div>
+  `;
+
   for (const s of strategyList()) {
     const stype = s.strategy_type;
     const data = STRATEGY_DATA[stype];
@@ -773,6 +809,25 @@ function renderAllDetails() {
       value_growth_rotation_2: '日频信号 / T+1'
     };
     const freq = freqMap[stype] || (stype.includes('industry') ? '周频轮动' : '周频调仓');
+
+    // 前三策略的净值/基准/回撤统一由上方合并图承载，此处只保留指标卡与策略说明；
+    // 其余策略（回测区间不同、不可直接比较绝对水平）继续用各自的三图合一。
+    const isCombo3 = combo3Keys().includes(stype);
+    const afterCard = isCombo3
+      ? `<div class="card">
+          <div class="card-title">策略说明</div>
+          <div class="card-subtitle">净值、基准对比与回撤曲线见上方「前三策略合并对比」图</div>
+          <div class="strategy-desc">${meta.full || meta.desc || ''}</div>
+        </div>`
+      : `<div class="card">
+          <div class="card-title">净值 / 基准对比 / 回撤（三图合一）</div>
+          <div class="card-subtitle">${m.name} · 上图：策略净值 vs 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：回撤区间｜ 支持底部缩放拖拽</div>
+          <div id="cb-${stype}" class="chart-container combo"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">策略说明</div>
+          <div class="strategy-desc">${meta.full || meta.desc || ''}</div>
+        </div>`;
 
     html += `
     <div class="card" id="detail-${stype}" style="border-top:3px solid ${meta.color};">
@@ -793,15 +848,7 @@ function renderAllDetails() {
         <div class="metric"><div class="metric-label">索提诺</div><div class="metric-value">${m.sortino != null ? m.sortino : '--'}</div></div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-title">净值 / 基准对比 / 回撤（三图合一）</div>
-      <div class="card-subtitle">${m.name} · 上图：策略净值 vs 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：回撤区间｜ 支持底部缩放拖拽</div>
-      <div id="cb-${stype}" class="chart-container combo"></div>
-    </div>
-    <div class="card">
-      <div class="card-title">策略说明</div>
-      <div class="strategy-desc">${meta.full || meta.desc || ''}</div>
-    </div>
+    ${afterCard}
     `;
   }
   body.innerHTML = html;
@@ -809,8 +856,11 @@ function renderAllDetails() {
   const sec = document.getElementById('section-detail');
   if (sec && sec.classList.contains('active')) {
     setTimeout(() => {
+      renderComboChart();
       for (const s of strategyList()) {
-        if (STRATEGY_DATA[s.strategy_type]) renderDetailCharts(s.strategy_type);
+        if (STRATEGY_DATA[s.strategy_type] && !combo3Keys().includes(s.strategy_type)) {
+          renderDetailCharts(s.strategy_type);
+        }
       }
     }, 60);
   }
@@ -898,6 +948,106 @@ function renderDetailCharts(stype) {
         tooltip: { valueFormatter: v => v ? v.toFixed(2) + '%' : '0%' },
       },
     ],
+  });
+}
+
+// ============================================================
+// 渲染：前三策略合并对比（单个 ECharts 实例 + 上下两个 grid）
+// ============================================================
+// 上图：三条策略净值 + 两条基准（按日期对齐、同起点归一化）
+// 下图：三条策略各自回撤（各按自身峰值计算，不共享峰值）
+// 说明：基准仍复用 benchmarkSeries()；三条策略按「日期 → 净值」映射，
+//       若未来交易日不完全一致，缺失日留 null 由 connectNulls 跨过，不会错位。
+function renderComboChart() {
+  const el = document.getElementById('cb-combo3');
+  if (!el) return;
+
+  const keys = combo3Keys();
+  const valid = keys.filter(k => STRATEGY_DATA[k] && STRATEGY_DATA[k].nav && STRATEGY_DATA[k].nav.length);
+  if (valid.length < 2) return;   // 数据不足不画空图
+
+  const dates = STRATEGY_DATA[valid[0]].nav.map(d => d.date);
+  const navMaps = {};
+  valid.forEach(k => {
+    navMaps[k] = {};
+    STRATEGY_DATA[k].nav.forEach(d => { navMaps[k][d.date] = d.nav; });
+  });
+
+  // 重复渲染前清理旧实例，防止 ECharts 实例堆积
+  const old = echarts.getInstanceByDom(el);
+  if (old) old.dispose();
+
+  const netSeries = [];
+  const ddSeries = [];
+  valid.forEach(k => {
+    const meta = STRATEGY_META[k] || {};
+    const navs = dates.map(d => (navMaps[k][d] === undefined ? null : navMaps[k][d]));
+    netSeries.push({
+      name: meta.name || k, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
+      data: navs, smooth: true, symbol: 'none', connectNulls: true,
+      lineStyle: { color: meta.color, width: 2.4 },
+      emphasis: { focus: 'series' },
+    });
+    let peak = -Infinity;
+    const dd = navs.map(v => {
+      if (v === null) return null;
+      peak = Math.max(peak, v);
+      return (v - peak) / peak * 100;
+    });
+    ddSeries.push({
+      name: (meta.name || k) + ' · 回撤', type: 'line', xAxisIndex: 1, yAxisIndex: 1,
+      data: dd, smooth: true, symbol: 'none', connectNulls: true,
+      lineStyle: { color: meta.color, width: 1.3, type: 'dashed', opacity: 0.85 },
+      tooltip: { valueFormatter: v => (v === null ? '--' : v.toFixed(2) + '%') },
+    });
+  });
+
+  for (const [key, bm] of Object.entries(BENCHMARK_DATA)) {
+    if (!bm) continue;
+    const bmMeta = BENCHMARK_META[key];
+    const aligned = benchmarkSeries(bm, dates);
+    if (aligned && aligned.some(v => v !== null)) {
+      netSeries.push({
+        name: bmMeta.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
+        data: aligned, smooth: true, symbol: 'none', connectNulls: true,
+        lineStyle: { color: bmMeta.color, width: 1.3, type: 'dotted' },
+      });
+    }
+  }
+
+  const allSeries = netSeries.concat(ddSeries);
+  const chart = echarts.init(el);
+  charts.combo3 = chart;
+  chart.setOption({
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross', link: [{ xAxisIndex: 'all' }] },
+      confine: true,
+    },
+    legend: {
+      type: 'scroll', top: 0,
+      data: allSeries.map(s => s.name),
+      textStyle: { color: '#8b949e' },
+      pageTextStyle: { color: '#8b949e' },
+    },
+    axisPointer: { link: [{ xAxisIndex: 'all' }] },
+    grid: [
+      { top: 40, bottom: '36%', left: 60, right: 20 },
+      { top: '74%', bottom: 46, left: 60, right: 20 },
+    ],
+    xAxis: [
+      { type: 'category', gridIndex: 0, data: dates, axisLabel: { show: false }, axisTick: { show: false } },
+      { type: 'category', gridIndex: 1, data: dates, axisLabel: { color: '#8b949e', fontSize: 10 } },
+    ],
+    yAxis: [
+      { type: 'value', gridIndex: 0, scale: true, axisLabel: { color: '#8b949e', formatter: v => v.toFixed(2) }, splitLine: { lineStyle: { color: 'rgba(139,148,158,0.12)' } } },
+      { type: 'value', gridIndex: 1, max: 0, axisLabel: { color: '#8b949e', formatter: '{value}%' }, splitLine: { show: false } },
+    ],
+    dataZoom: [
+      { type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100 },
+      { type: 'slider', xAxisIndex: [0, 1], bottom: 4, height: 22, borderColor: 'rgba(139,148,158,0.3)', textStyle: { color: '#8b949e', fontSize: 10 } },
+    ],
+    series: allSeries,
   });
 }
 
