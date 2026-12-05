@@ -137,7 +137,7 @@ body {
 }
 .chart-container.large { height: 500px; }
 .chart-container.combo { height: 560px; }
-/* 前三策略合并对比：单图双 grid（上：三条净值+基准，下：三条回撤），画布略高 */
+/* 同标的池策略合并对比：单图双 grid（上：多条净值+基准，下：多条回撤），画布略高 */
 .chart-container.combo3 { height: 620px; }
 
 /* 策略详细说明 */
@@ -340,7 +340,7 @@ tbody tr:hover { background: var(--bg-hover); }
     <div class="logo">志胜投资策略</div>
     <div class="header-info">
       <span><span class="update-dot"></span>数据更新：<span id="updateTime">--</span></span>
-      <span>6大ETF量化策略 · 日频自动更新</span>
+      <span>ETF量化策略 · 日频自动更新</span>
     </div>
   </div>
   <div class="nav header-inner" style="margin-top:8px;">
@@ -407,22 +407,23 @@ tbody tr:hover { background: var(--bg-hover); }
 
     <div class="card">
       <div class="card-title">投资策略概览</div>
-      <div class="card-subtitle">6大策略体系：价值/成长比值轮动 · 无行业全ETF轮动 · 多元资产配置</div>
+      <div class="card-subtitle">策略体系：价值/成长比值轮动 · 无行业全ETF轮动 · 多元资产配置</div>
       <div class="note">
         ℹ️ 数据更新：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频 / 月频 / 日频信号 / 信号触发） ｜ 数据源：腾讯行情<br>
-        对比基准：中证红利(000922) + 标普500(us.INX，海外基准) ｜ 共 <span id="strategyCount">6</span> 个策略<br>
+        对比基准：中证红利(000922) + 标普500(us.INX，海外基准) ｜ 在架 <span id="strategyCount">--</span> 个策略<span id="retiredCount"></span><br>
         <span style="color:#f59e0b;">⚠️ 各策略回测起点不同（受标的成立时间与信号预热期限制），净值对比图中不同起点的曲线不可直接比较绝对水平，请以各自详情页标注的区间为准。</span>
       </div>
     </div>
     <div class="strategy-grid" id="strategyCards">
       <div class="loading"><div class="loading-spinner"></div><p style="margin-top:12px;">加载策略数据...</p></div>
     </div>
+    <div id="retiredBox"></div>
   </div>
 
   <!-- 策略详情 -->
   <div class="section" id="section-detail">
     <div class="card">
-      <div class="card-title">策略详情（前三策略合并对比 + 全部策略指标与说明）</div>
+      <div class="card-title">策略详情（同标的池策略合并对比 + 全部策略指标与说明）</div>
       <div class="card-subtitle">前三个同区间策略合并为一张对比图，其余策略保留各自的净值 / 基准 / 回撤三图合一；点击总览卡片可快速定位</div>
     </div>
     <div id="detailBody"></div>
@@ -466,7 +467,7 @@ tbody tr:hover { background: var(--bg-hover); }
       <div class="card-title">关于本站</div>
       <div style="line-height:1.8; color:var(--text-secondary); font-size:14px;">
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">志胜投资策略</strong> 是个人投资策略研究展示平台，聚焦A股ETF量化策略。</p>
-        <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">当前策略体系：</strong>共 6 个策略 —— 基于价值ETF(512040)与成长ETF(159259)的风格轮动（动量轮动、等权再平衡、相对强弱动态配比）、创业板指/中证红利比值轮动（价值成长轮动策略2）、无行业全ETF轮动、多元资产风险平价配置。</p>
+        <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">当前策略体系：</strong>在架 <span id="aboutActiveCount">--</span> 个策略 —— 基于价值ETF(512040)与成长ETF(159259)的风格轮动（动量轮动、等权再平衡）、创业板指/中证红利比值轮动（价值成长轮动策略2）、无行业全ETF轮动、多元资产风险平价配置。按「末位淘汰」规则退出展示的策略及原因见总览页「已下架策略」。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">数据更新：</strong>净值数据每个交易日收盘后自动更新（GitHub Actions定时任务）。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">对比基准：</strong></p>
         <ul style="margin-left:20px; margin-bottom:12px;">
@@ -490,6 +491,7 @@ tbody tr:hover { background: var(--bg-hover); }
 // ============================================================
 let SUMMARY = null;
 let STRATEGY_DATA = {};
+let REGISTRY = null;
 let BENCHMARK_DATA = {};
 let RETURNS_MATRIX = null;
 let charts = {};
@@ -577,6 +579,14 @@ async function loadJSON(path) {
 async function loadAllData() {
   SUMMARY = await loadJSON('data/summary.json');
 
+  // 策略注册表：承载启用/下架状态与下架原因。
+  // 加载失败时降级为「全部启用」——宁可多展示，不可让整站因状态文件缺失而空白。
+  REGISTRY = await loadJSON('data/strategy_registry.json');
+  if (!REGISTRY || typeof REGISTRY !== 'object' || !REGISTRY.strategies) {
+    console.warn('strategy_registry.json 缺失或格式异常，降级为全部策略启用');
+    REGISTRY = { strategies: {}, degraded: true };
+  }
+
   for (const key of Object.keys(STRATEGY_META)) {
     STRATEGY_DATA[key] = await loadJSON(`data/strategies/${key}.json`);
   }
@@ -587,10 +597,43 @@ async function loadAllData() {
 }
 
 // ============================================================
-// 统一策略列表
+// 策略启用状态
+// 只有 status === 'retired' 视为下架；注册表未登记的策略默认启用，
+// 保证新增策略在补登记前不会意外消失。
+// ============================================================
+function isRetired(stype) {
+  const r = (REGISTRY && REGISTRY.strategies && REGISTRY.strategies[stype]) || {};
+  return r.status === 'retired';
+}
+
+function retiredList() {
+  const out = [];
+  for (const k of Object.keys(STRATEGY_META)) {
+    if (!isRetired(k)) continue;
+    const meta = STRATEGY_META[k] || {};
+    const reg = (REGISTRY && REGISTRY.strategies && REGISTRY.strategies[k]) || {};
+    const d = STRATEGY_DATA[k];
+    out.push({
+      strategy_type: k,
+      name: (d && d.metrics && d.metrics.name) || meta.name || k,
+      color: meta.color,
+      desc: meta.desc || '',
+      retired_at: reg.retired_at || '--',
+      reason: reg.reason || '未记录原因',
+      retired_by: reg.retired_by || '',
+      restore_condition: reg.restore_condition || '',
+      metrics: (d && d.metrics) || null,
+    });
+  }
+  return out;
+}
+
+// ============================================================
+// 统一策略列表（仅启用中的策略）
 // 以 STRATEGY_META 为准枚举策略；指标优先取 summary 登记项，
 // 缺失则回退到该策略 JSON 自带的 metrics。避免「有数据、有 META，
 // 但 summary 未登记 → 总览卡片/详情/对比表看不到」的死角。
+// 已下架策略在此被过滤：数据文件保留，仅退出展示。
 // ============================================================
 function strategyList() {
   const fromSummary = (SUMMARY && Array.isArray(SUMMARY.strategies)) ? SUMMARY.strategies : [];
@@ -598,6 +641,7 @@ function strategyList() {
   fromSummary.forEach(s => { byType[s.strategy_type] = s; });
   const out = [];
   for (const k of Object.keys(STRATEGY_META)) {
+    if (isRetired(k)) continue;
     if (byType[k]) { out.push(byType[k]); continue; }
     const d = STRATEGY_DATA[k];
     if (d && d.metrics) {
@@ -621,6 +665,18 @@ function renderOverview() {
   container.innerHTML = '';
 
   const strategies = strategyList();
+
+  // 兜底：注册表配置错误导致没有任何在架策略时，不能让总览空白。
+  // 明确提示配置异常，而不是静默显示「0 个策略」。
+  if (!strategies.length) {
+    const retiredAll = retiredList();
+    container.innerHTML = `<div class="card"><p style="color:#f59e0b;">⚠️ 当前没有任何在架策略：注册表将全部策略标记为下架，或策略数据加载失败。请检查 data/strategy_registry.json。</p></div>`;
+    document.getElementById('dataRange').textContent = '--';
+    const sc0 = document.getElementById('strategyCount');
+    if (sc0) sc0.textContent = '0';
+    renderRetired(retiredAll);
+    return;
+  }
   // 数据区间以「实际加载的净值」为准：各策略起点不同，summary.data_range 只代表主回测脚本
   let allDates = [];
   for (const s of strategies) {
@@ -635,6 +691,11 @@ function renderOverview() {
   document.getElementById('dataRange').textContent = rangeTxt;
   const sc = document.getElementById('strategyCount');
   if (sc) sc.textContent = String(strategies.length);
+  const retired = retiredList();
+  const rc = document.getElementById('retiredCount');
+  if (rc) rc.innerHTML = retired.length
+    ? ` ｜ 已下架 <span style="color:#f59e0b;">${retired.length}</span> 个（见下方「已下架策略」）`
+    : '';
   for (const s of strategies) {
     const meta = STRATEGY_META[s.strategy_type] || {};
     const card = document.createElement('div');
@@ -691,6 +752,50 @@ function renderOverview() {
       renderMiniChart(s.strategy_type);
     }
   }, 100);
+
+  renderRetired(retired);
+
+  const ac = document.getElementById('aboutActiveCount');
+  if (ac) ac.textContent = String(strategies.length);
+}
+
+// ============================================================
+// 渲染：已下架策略
+// 下架不等于删除——数据文件与历史净值全部保留，这里如实记录
+// 下架时间、原因与当时的判定证据，便于复核与复牌。
+// ============================================================
+function renderRetired(retired) {
+  const box = document.getElementById('retiredBox');
+  if (!box) return;
+  if (!retired || !retired.length) { box.innerHTML = ''; return; }
+
+  const rows = retired.map(r => {
+    const m = r.metrics;
+    const metricsTxt = m
+      ? `年化 ${m.annual_return}% ｜ 夏普 ${m.sharpe} ｜ 最大回撤 ${m.max_drawdown}% ｜ 区间 ${m.start_date} ~ ${m.end_date}（${m.trading_days}个交易日）`
+      : '指标数据不可用';
+    return `
+      <div class="card" style="border-top:3px solid #6b7280;opacity:0.82;">
+        <div class="detail-header">
+          <div class="card-title" style="color:#9ca3af;">${r.name}</div>
+          <span class="badge" style="background:rgba(245,158,11,0.16);color:#f59e0b;">已下架</span>
+        </div>
+        <div class="card-subtitle">${r.desc}</div>
+        <div class="note">
+          🕒 下架时间：<b>${r.retired_at}</b>${r.retired_by ? ` ｜ 判定方式：${r.retired_by}` : ''}<br>
+          📌 下架原因：${r.reason}<br>
+          📊 下架时表现：${metricsTxt}
+          ${r.restore_condition ? `<br>♻️ 复牌条件：${r.restore_condition}` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="card" style="margin-top:16px;">
+      <div class="card-title" style="color:#f59e0b;">已下架策略（${retired.length}）</div>
+      <div class="card-subtitle">按「末位淘汰」规则退出展示；净值数据与历史记录完整保留，未参与任何图表与排名</div>
+      ${rows}
+    </div>`;
 }
 
 function renderMiniChart(stype) {
@@ -717,13 +822,16 @@ function renderMiniChart(stype) {
 }
 
 // ============================================================
-// 渲染：详情（前三策略合并对比 + 其余策略独立平铺）
+// 渲染：详情（同标的池策略合并对比 + 其余策略独立平铺）
 // ============================================================
-// 前三策略按「页面实际展示顺序」动态取前三项，避免 summary 顺序调整后写死失效。
-// 这三项共用价值ETF(512040)/成长ETF(159259)，起点均归一化为 1.00，
-// 且当前交易日序列完全一致，因此可合并到一张图里直接比较绝对水平。
+// 合并图成员必须是「同标的池 + 同区间 + 同起点」的一组，
+// 因此用显式白名单，而非按展示顺序动态取前三（旧实现 strategyList().slice(0,3)）。
+// 旧实现按展示顺序动态取前三：一旦有策略下架，前三会混入起点不同的策略
+// （如 no_industry 起点 2023-08-08，而本组为 2025-08-28），导致不可比的曲线被画进同一张图。
+const COMBO3_WHITELIST = ['momentum', 'equal_weight', 'relative_strength'];
+
 function combo3Keys() {
-  return strategyList().slice(0, 3).map(s => s.strategy_type);
+  return COMBO3_WHITELIST.filter(k => !isRetired(k) && STRATEGY_DATA[k]);
 }
 
 function combo3Label() {
@@ -732,6 +840,7 @@ function combo3Label() {
 
 function combo3Range() {
   const k = combo3Keys()[0];
+  if (!k) return '--';
   const d = STRATEGY_DATA[k];
   if (!d || !d.nav || !d.nav.length) return '--';
   return `${d.nav[0].date} ~ ${d.nav[d.nav.length - 1].date}（${d.nav.length} 个交易日）`;
@@ -782,19 +891,23 @@ function renderAllDetails() {
   if (!body) return;
   let html = '';
 
-  // 前三策略共用一张净值对比图：同区间、同起点、同标的池。
-  // 原来三张几乎重复的独立图改为一张合并图，信息不丢（基准与回撤都在图内）。
-  html += `
+  // 同标的池策略共用一张净值对比图：同区间、同起点、同标的池。
+  // 成员数随下架动态变化（2~3 个），文案按实际成员数生成，不写死「三条」。
+  const comboN = combo3Keys().length;
+  if (comboN >= 2) {
+    const cnt = comboN === 2 ? '两者' : '三者';
+    html += `
   <div class="card" id="detail-combo3" style="border-top:3px solid #d4af37;">
     <div class="detail-header">
-      <div class="card-title" style="color:#d4af37;">前三策略合并对比</div>
+      <div class="card-title" style="color:#d4af37;">同标的池策略合并对比</div>
       <span class="badge gold">同区间 · 同起点 · 可直接比较</span>
     </div>
-    <div class="card-subtitle">${combo3Label()} —— 三者共用价值ETF(512040) 与成长ETF(159259)，起点均归一化为 1.00，因此可直接比较绝对净值水平</div>
-    <div class="note">当前区间：${combo3Range()} ｜ 上图：三条策略净值 + 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：三条策略各自回撤区间 ｜ 点击图例可单独显示或隐藏 ｜ 支持底部缩放拖拽</div>
+    <div class="card-subtitle">${combo3Label()} —— ${cnt}共用价值ETF(512040) 与成长ETF(159259)，起点均归一化为 1.00，因此可直接比较绝对净值水平</div>
+    <div class="note">当前区间：${combo3Range()} ｜ 上图：${comboN} 条策略净值 + 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：${comboN} 条策略各自回撤区间 ｜ 点击图例可单独显示或隐藏 ｜ 支持底部缩放拖拽</div>
     <div id="cb-combo3" class="chart-container combo3"></div>
   </div>
   `;
+  }
 
   for (const s of strategyList()) {
     const stype = s.strategy_type;
@@ -810,13 +923,15 @@ function renderAllDetails() {
     };
     const freq = freqMap[stype] || (stype.includes('industry') ? '周频轮动' : '周频调仓');
 
-    // 前三策略的净值/基准/回撤统一由上方合并图承载，此处只保留指标卡与策略说明；
+    // 合并图成员的净值/基准/回撤统一由上方合并图承载，此处只保留指标卡与策略说明；
     // 其余策略（回测区间不同、不可直接比较绝对水平）继续用各自的三图合一。
-    const isCombo3 = combo3Keys().includes(stype);
+    // 注意：必须以 combo3Keys() 实际成员为准，成员不足 2 个时合并图不渲染，
+    // 此时这些策略要回退到独立图，否则会出现「说明指向一张不存在的图」。
+    const isCombo3 = comboN >= 2 && combo3Keys().includes(stype);
     const afterCard = isCombo3
       ? `<div class="card">
           <div class="card-title">策略说明</div>
-          <div class="card-subtitle">净值、基准对比与回撤曲线见上方「前三策略合并对比」图</div>
+          <div class="card-subtitle">净值、基准对比与回撤曲线见上方「同标的池策略合并对比」图</div>
           <div class="strategy-desc">${meta.full || meta.desc || ''}</div>
         </div>`
       : `<div class="card">
@@ -856,9 +971,11 @@ function renderAllDetails() {
   const sec = document.getElementById('section-detail');
   if (sec && sec.classList.contains('active')) {
     setTimeout(() => {
-      renderComboChart();
+      // 与上方 isCombo3 判定保持同一口径，避免「说明指向合并图但独立图未渲染」
+      const inCombo = comboN >= 2 ? combo3Keys() : [];
+      if (inCombo.length >= 2) renderComboChart();
       for (const s of strategyList()) {
-        if (STRATEGY_DATA[s.strategy_type] && !combo3Keys().includes(s.strategy_type)) {
+        if (STRATEGY_DATA[s.strategy_type] && !inCombo.includes(s.strategy_type)) {
           renderDetailCharts(s.strategy_type);
         }
       }
@@ -952,11 +1069,11 @@ function renderDetailCharts(stype) {
 }
 
 // ============================================================
-// 渲染：前三策略合并对比（单个 ECharts 实例 + 上下两个 grid）
+// 渲染：同标的池策略合并对比（单个 ECharts 实例 + 上下两个 grid）
 // ============================================================
-// 上图：三条策略净值 + 两条基准（按日期对齐、同起点归一化）
-// 下图：三条策略各自回撤（各按自身峰值计算，不共享峰值）
-// 说明：基准仍复用 benchmarkSeries()；三条策略按「日期 → 净值」映射，
+// 上图：各成员策略净值 + 两条基准（按日期对齐、同起点归一化）
+// 下图：各成员策略各自回撤（各按自身峰值计算，不共享峰值）
+// 说明：基准仍复用 benchmarkSeries()；各成员策略按「日期 → 净值」映射，
 //       若未来交易日不完全一致，缺失日留 null 由 connectNulls 跨过，不会错位。
 function renderComboChart() {
   const el = document.getElementById('cb-combo3');
@@ -1076,7 +1193,7 @@ function renderReturnsMatrix() {
   }
 
   const wins = RETURNS_MATRIX.windows;   // [{key,name}...]
-  const strats = RETURNS_MATRIX.strategies;
+  const strats = RETURNS_MATRIX.strategies.filter(s => !isRetired(s.strategy_type));
 
   // 表头
   let head = '<tr>' +
@@ -1146,16 +1263,20 @@ function renderReturnsMatrix() {
 // 渲染：对比
 // ============================================================
 function renderCompare() {
+  // 只取启用中的策略：下架策略必须从对比图与回撤图中一并退出，
+  // 否则会与总览/详情不一致（这两处已按 strategyList() 过滤）。
+  const activeEntries = Object.entries(STRATEGY_DATA).filter(([stype]) => !isRetired(stype));
+
   // 找到所有策略的共同日期范围
   let allDates = new Set();
-  for (const data of Object.values(STRATEGY_DATA)) {
+  for (const [, data] of activeEntries) {
     if (data) data.nav.forEach(d => allDates.add(d.date));
   }
   const dates = [...allDates].sort();
 
   // 净值对比图
   const series = [];
-  for (const [stype, data] of Object.entries(STRATEGY_DATA)) {
+  for (const [stype, data] of activeEntries) {
     if (!data) continue;
     const meta = STRATEGY_META[stype];
     const navMap = {};
@@ -1219,7 +1340,7 @@ function renderCompare() {
 
   // 回撤对比
   const ddSeries = [];
-  for (const [stype, data] of Object.entries(STRATEGY_DATA)) {
+  for (const [stype, data] of activeEntries) {
     if (!data) continue;
     const meta = STRATEGY_META[stype];
     const navMap = {};
@@ -1257,6 +1378,7 @@ function renderHoldings() {
   let firstKey = null;
   for (const [stype, data] of Object.entries(STRATEGY_DATA)) {
     if (!data || !data.holdings) continue;
+    if (isRetired(stype)) continue;   // 下架策略不出持仓标签
     if (!firstKey) firstKey = stype;
     const meta = STRATEGY_META[stype];
     const tab = document.createElement('div');
