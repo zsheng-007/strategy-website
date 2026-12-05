@@ -1,0 +1,46 @@
+name: 线上存活探测
+
+# 每 6 小时探一次（00/06/12/18 UTC = 08/14/20/02 CST），只读，不写仓库。
+# 与「站点维护巡检」互补：本任务只回答"网站现在能不能打开、数据是不是最新的"。
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: site-healthcheck
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  probe:
+    name: 可用性探测
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 探测线上站点
+        env:
+          NOTIFY_WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK }}
+          NOTIFY_SECRET: ${{ secrets.NOTIFY_SECRET }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/maintenance.py --task health --source ci-probe
+
+      - name: 上传日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: healthcheck-logs-${{ github.run_number }}
+          path: logs/
+          retention-days: 14
+          if-no-files-found: ignore
