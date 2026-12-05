@@ -16,6 +16,25 @@
 
 > 各策略回测起点不同（受标的成立时间与信号预热期限制），页面已标注；净值对比图中不同起点的曲线不可直接比较绝对水平。
 
+### 调仓频率的长样本验证（等权再平衡）
+等权再平衡的实盘标的 512040（价值ETF）/ 159259（成长ETF）均成立于 2025-08，样本仅约 307 个交易日，
+不足以判断「周频好还是季频好」。因此改用对应风格指数做长样本验证：
+
+- 标的：成长100（`980080.CNI`）/ 价值100（`980081.CNI`），数据源 Wind Alice-MCP
+- 区间：2012-12-31 ~ 2026-12-04，共同交易日 3148 天（约 12.5 年）
+- 口径：与站内一致（单边成本 0.1%、T+1 生效、无未来函数）
+
+| 指标 | 周频 | 季频 | 季频 − 周频 |
+|---|---|---|---|
+| 年化收益 | 16.61% | 17.17% | **+0.56 pp** |
+| 夏普比率 | 0.649 | 0.669 | +0.020 |
+| 最大回撤 | -46.90% | -47.63% | -0.73 pp |
+| 调仓次数 | 622 | 52 | −570 |
+
+逐年 14 年中季频 9 胜 5 负。结论：**季频在收益与夏普上略优、换手成本降至约 1/3，代价是回撤略深**，
+故站内等权再平衡采用季频。复算脚本 `scripts/style_index_long_sample.py`，
+结果 `data/validation/style_index_long_sample.json`（不参与 `data/strategies/` 与审计闸门）。
+
 ### 策略管理（末位淘汰）
 `data/strategy_registry.json` 是策略状态的唯一来源：记录每个策略的 `status`（active / retired）、下架时间、原因、证据与复牌条件。
 下架**只改变展示与启用状态**，数据文件一律保留（避免破坏 `audit_data.py` 的文件数一致性校验）。
@@ -90,6 +109,8 @@ strategy-website/
 │   ├── market_temperature.json # 三市场温度(12/01收盘转录) / 方法口径 / 十年示意走势 / 真实历史点 / 核对结论
 │   ├── value_growth_ratio.json # 创业板指/中证红利比值序列 / 调仓点（回测快照）
 │   ├── strategy_registry.json  # 策略状态注册表（在架/下架/原因/复牌条件）
+│   ├── validation/
+│   │   └── style_index_long_sample.json  # 成长100/价值100 长样本：周频 vs 季频
 │   ├── strategies/
 │   │   ├── momentum.json       # 动量轮动净值数据
 │   │   ├── equal_weight.json   # 等权再平衡净值数据（季频调仓）
@@ -105,6 +126,7 @@ strategy-website/
 │   ├── dividend_nasdaq_equal.py  # 红利低波+纳指等权回测（纯标准库，独立数据源）
 │   ├── dividend_nasdaq_daily.py  # 该策略的日更入口
 │   ├── probe_sources.py        # 行情源可用性探测（定位 WAF/限流，不写数据）
+│   ├── style_index_long_sample.py  # 风格指数长样本验证（周频 vs 季频，不写 strategies）
 │   ├── metrics_from_nav.py     # 指标唯一口径
 │   ├── reconcile_metrics.py    # 数据一致性收口（幂等）
 │   ├── audit_data.py           # 一致性审计（--strict）

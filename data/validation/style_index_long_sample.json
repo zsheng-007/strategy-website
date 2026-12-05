@@ -1,0 +1,90 @@
+{
+  "purpose": "用风格指数长样本验证「等权再平衡」周频 vs 季频，弥补 512040/159259 样本仅约 307 日的不足",
+  "source": "Wind Alice-MCP get_index_kline（980080.CNI 成长100 / 980081.CNI 价值100）",
+  "instruments": [
+    "成长100",
+    "价值100"
+  ],
+  "common_trading_days": 3148,
+  "start_date": "2012-12-31",
+  "end_date": "2026-12-04",
+  "cost_basis": "单边 0.1%，与 backtest.py 一致；T+1 生效，无未来函数",
+  "weekly": {
+    "name": "风格指数等权-weekly",
+    "total_return": 581.18,
+    "annual_return": 16.61,
+    "max_drawdown": -46.9,
+    "sharpe": 0.649,
+    "calmar": 0.354,
+    "win_rate": 53.83,
+    "volatility": 25.47,
+    "start_date": "2012-12-31",
+    "end_date": "2026-12-04",
+    "trading_days": 3147,
+    "sample_days": 3148,
+    "strategy_type": "validation",
+    "rebalance_count": 622,
+    "cost_total": 0.9052,
+    "yearly": {
+      "2013": 12.15,
+      "2014": 44.19,
+      "2015": 43.11,
+      "2016": -7.19,
+      "2017": 26.53,
+      "2018": -25.22,
+      "2019": 38.35,
+      "2020": 34.4,
+      "2021": 28.48,
+      "2022": -12.39,
+      "2023": -6.79,
+      "2024": 37.43,
+      "2025": 32.66,
+      "2026": -5.76
+    }
+  },
+  "quarterly": {
+    "name": "风格指数等权-quarterly",
+    "total_return": 623.04,
+    "annual_return": 17.17,
+    "max_drawdown": -47.63,
+    "sharpe": 0.669,
+    "calmar": 0.36,
+    "win_rate": 53.86,
+    "volatility": 25.37,
+    "start_date": "2012-12-31",
+    "end_date": "2026-12-04",
+    "trading_days": 3147,
+    "sample_days": 3148,
+    "strategy_type": "validation",
+    "rebalance_count": 52,
+    "cost_total": 0.3112,
+    "yearly": {
+      "2013": 12.42,
+      "2014": 45.17,
+      "2015": 43.06,
+      "2016": -7.39,
+      "2017": 26.82,
+      "2018": -25.43,
+      "2019": 38.51,
+      "2020": 35.64,
+      "2021": 28.64,
+      "2022": -13.02,
+      "2023": -6.62,
+      "2024": 37.38,
+      "2025": 32.89,
+      "2026": -1.33
+    }
+  },
+  "diff": {
+    "annual_return": 0.56,
+    "sharpe": 0.02,
+    "max_drawdown": -0.73,
+    "rebalance_count": -570
+  },
+  "yearly_win_loss": {
+    "quarterly_wins": 9,
+    "quarterly_losses": 5,
+    "years": 14
+  },
+  "conclusion": "季频相对周频：年化 +0.56 个百分点、夏普 +0.020、最大回撤 -0.73 个百分点，调仓次数 622 → 52；逐年 14 年中季频 9 胜 5 负。"
+}

@@ -494,6 +494,8 @@ let STRATEGY_DATA = {};
 let REGISTRY = null;
 let BENCHMARK_DATA = {};
 let RETURNS_MATRIX = null;
+// 风格指数长样本验证（成长100/价值100，周频 vs 季频）。缺失时详情页降级为纯文字说明。
+let STYLE_LONG_SAMPLE = null;
 let charts = {};
 
 const STRATEGY_META = {
@@ -504,11 +506,13 @@ const STRATEGY_META = {
 <p><b>适用场景：</b>单边趋势行情（如2019-2021年结构性行情）表现最佳；震荡市中易被反复打脸，产生较高磨损成本。</p>
 <p><b>风险特征：</b>集中持仓单一标的，波动与回撤完全取决于该标的走势，无对冲机制。</p>` },
   'equal_weight': {
-    name: '等权再平衡', desc: '50/50等权配置，每周再平衡', color: '#58a6ff',
-    full: `<p><b>策略原理：</b>最简单稳健的配置型基线。将资金对半分给两类资产（如价值/成长ETF），每周五收盘后检查权重偏离，超过阈值则再平衡回50/50。</p>
-<p><b>调仓规则：</b>周频再平衡。本质是高抛低吸——涨多的卖出一部分，跌多的买入一部分，持续赚波动率的钱。</p>
+    name: '等权再平衡', desc: '50/50等权配置，每季再平衡', color: '#58a6ff',
+    full: `<p><b>策略原理：</b>最简单稳健的配置型基线。将资金对半分给两类资产（价值ETF / 成长ETF），权重随价格自然漂移，定期再平衡回 50/50。</p>
+<p><b>调仓规则：</b><span style="color:var(--up)">季度再平衡</span>（2026-12-05 由周频改为季频）。每年 3/6/9/12 月最后一个交易日收盘判定，下一交易日调回等权。本质是高抛低吸——涨多的卖出一部分，跌多的买入一部分，持续赚波动率的钱。</p>
+<p><b>为什么改季频：</b>站内实盘标的 512040 / 159259 均成立于 2025-08，样本仅约 307 个交易日，不足以判断调仓频率优劣。因此改用对应风格指数做长样本验证——成长100(980080.CNI) 与价值100(980081.CNI)，共同交易日 3148 天（2012-12-31 ~ 2026-12-04，约 12.5 年）：</p>
+<div id="ew-long-sample" style="margin:8px 0;padding:10px 12px;border-left:3px solid var(--accent);background:rgba(88,166,255,.06);font-size:13px;line-height:1.7">加载长样本验证数据中…</div>
 <p><b>适用场景：</b>适合作为所有复杂策略的对照基线。长期收益平庸但极其稳健，几乎不会出现深度回撤。</p>
-<p><b>风险特征：</b>回撤浅、修复快，但牛市里跑输集中持仓策略明显。</p>` },
+<p><b>风险特征：</b>回撤浅、修复快，但牛市里跑输集中持仓策略明显。调仓越稀疏，权重漂移偏离 50/50 的幅度越大。</p>` },
   'relative_strength': {
     name: '相对强弱动态配比', desc: '按动量强弱动态分配权重(20%-80%)', color: '#d4af37',
     full: `<p><b>策略原理：</b>介于等权与满仓动量之间的折中方案。计算两类ETF的动量差，动量差越大，强势方的配置权重越高（20%~80%连续调节），动量差收敛时权重回归均衡。</p>
@@ -601,6 +605,47 @@ async function loadAllData() {
     BENCHMARK_DATA[key] = await loadJSON(`data/benchmarks/${key}.json`);
   }
   RETURNS_MATRIX = await loadJSON('data/returns_matrix.json');
+  STYLE_LONG_SAMPLE = await loadJSON('data/validation/style_index_long_sample.json');
+}
+
+// 渲染「等权再平衡」详情页里的长样本验证对比表。
+// 数据文件缺失或格式异常时整块隐藏，避免展示半截内容。
+function renderLongSample() {
+  const el = document.getElementById('ew-long-sample');
+  if (!el) return;
+  const d = STYLE_LONG_SAMPLE;
+  if (!d || !d.weekly || !d.quarterly) { el.style.display = 'none'; return; }
+  const w = d.weekly, q = d.quarterly;
+  const diff = d.diff || {};
+  const wl = d.yearly_win_loss || {};
+  const fmt = (v, pct) => (v === undefined || v === null) ? '--' : (pct ? v.toFixed(2) + '%' : v.toFixed(3));
+  const sign = (v, pct) => {
+    if (v === undefined || v === null) return '--';
+    const s = pct ? v.toFixed(2) + '%' : v.toFixed(3);
+    return (v > 0 ? '+' : '') + s;
+  };
+  const row = (label, a, b, d0, pct) => `<tr>
+      <td style="padding:3px 8px">${label}</td>
+      <td style="padding:3px 8px;text-align:right">${fmt(a, pct)}</td>
+      <td style="padding:3px 8px;text-align:right">${fmt(b, pct)}</td>
+      <td style="padding:3px 8px;text-align:right;font-weight:600">${sign(d0, pct)}</td></tr>`;
+  el.innerHTML = `
+    <div style="margin-bottom:6px"><b>长样本回测对比</b>（${d.start_date} ~ ${d.end_date}，${d.common_trading_days} 个交易日）</div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="border-bottom:1px solid var(--border)">
+        <th style="padding:3px 8px;text-align:left">指标</th>
+        <th style="padding:3px 8px;text-align:right">周频</th>
+        <th style="padding:3px 8px;text-align:right">季频</th>
+        <th style="padding:3px 8px;text-align:right">季频 − 周频</th></tr></thead>
+      <tbody>
+        ${row('年化收益', w.annual_return, q.annual_return, diff.annual_return, true)}
+        ${row('夏普比率', w.sharpe, q.sharpe, diff.sharpe, false)}
+        ${row('最大回撤', w.max_drawdown, q.max_drawdown, diff.max_drawdown, true)}
+        ${row('调仓次数', w.rebalance_count, q.rebalance_count, diff.rebalance_count, null)}
+      </tbody></table>
+    <div style="margin-top:6px">逐年对比：<b>${wl.years || '--'} 年中季频 ${wl.quarterly_wins || 0} 胜 ${wl.quarterly_losses || 0} 负</b>。
+    成本口径：${d.cost_basis || '--'}。</div>
+    <div style="margin-top:4px;opacity:.75">数据来源：${d.source || '--'}；详见 <code>data/validation/style_index_long_sample.json</code>。</div>`;
 }
 
 // ============================================================
@@ -927,7 +972,8 @@ function renderAllDetails() {
     const freqMap = {
       no_industry: '信号触发调仓', multi_asset: '月频再平衡',
       value_growth_rotation_2: '日频信号 / T+1',
-      dividend_nasdaq_equal: '半年再平衡（6月/12月）'
+      dividend_nasdaq_equal: '半年再平衡（6月/12月）',
+      equal_weight: '季频再平衡（3/6/9/12月）'
     };
     const freq = freqMap[stype] || (stype.includes('industry') ? '周频轮动' : '周频调仓');
 
@@ -999,6 +1045,7 @@ function showDetail(stype) {
   const sec = document.getElementById('section-detail');
   sec.classList.add('active');
   renderAllDetails();
+  renderLongSample();
   setTimeout(() => {
     const el = document.getElementById(`detail-${stype}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1471,7 +1518,7 @@ function setupNav() {
 
       if (section === 'compare') { renderReturnsMatrix(); renderCompare(); }
       if (section === 'holdings') renderHoldings();
-      if (section === 'detail') renderAllDetails();
+      if (section === 'detail') { renderAllDetails(); renderLongSample(); }
 
       // 重绘图表
       setTimeout(() => {
@@ -1493,6 +1540,7 @@ async function init() {
   }
   renderOverview();
   renderAllDetails();
+  renderLongSample();
   setupNav();
 }
 
