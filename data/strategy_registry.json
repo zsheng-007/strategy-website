@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-05 10:45:00+0800",
+  "updated_at": "2026-12-05 11:05:00+0800",
   "policy": {
     "rule": "末位淘汰",
     "dims": [
@@ -18,8 +18,12 @@
     "note": "多维投票：各维度分别排名，统计垫底次数；垫底最多者为末位，并列取综合名次和最差者。被否决项（数据陈旧/样本不足/已下架）不参与判定，避免因未更新而被误淘汰。数据文件一律保留，下架只作用于展示与启用状态。"
   },
   "strategies": {
-    "momentum": { "status": "active" },
-    "equal_weight": { "status": "active" },
+    "momentum": {
+      "status": "active"
+    },
+    "equal_weight": {
+      "status": "active"
+    },
     "relative_strength": {
       "status": "retired",
       "retired_at": "2026-12-05 10:45:00+0800",
@@ -39,9 +43,18 @@
       },
       "restore_condition": "策略逻辑修订或参数重定后重新回测，且在同口径下综合名次不再垫底，可申请复牌。"
     },
-    "no_industry": { "status": "active" },
-    "multi_asset": { "status": "active" },
-    "value_growth_rotation_2": { "status": "active" }
+    "no_industry": {
+      "status": "active"
+    },
+    "multi_asset": {
+      "status": "active"
+    },
+    "value_growth_rotation_2": {
+      "status": "active"
+    },
+    "dividend_nasdaq_equal": {
+      "status": "active"
+    }
   },
   "history": [
     {
@@ -49,6 +62,12 @@
       "action": "retire",
       "strategy_type": "relative_strength",
       "reason": "末位淘汰：年化 0.63% 与夏普 0.106 双项垫底，综合名次和 16 最差。"
+    },
+    {
+      "at": "2026-12-05 11:05:00+0800",
+      "action": "add",
+      "strategy_type": "dividend_nasdaq_equal",
+      "reason": "新增「红利低波+纳指等权(半年再平衡)」策略：512890 与 513100 各 50%，每年6月/12月最后交易日再平衡。"
     }
   ]
 }

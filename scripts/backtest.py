@@ -80,10 +80,23 @@ def _normalize_klines(klines, width=6):
     return out
 
 
+# 域名健康度：成功过的域名排到最前。
+# 2026-12-05 实测本机只有 ifzq.gtimg.cn 可用（另两个域名稳定返回 HTTP 501），
+# 固定顺序会发出 3 倍请求量、触发限流；优先复用可用域名可显著降低失败率与耗时。
+_PREFERRED_DOMAIN = []
+
+
+def _ordered_domains(domains):
+    if _PREFERRED_DOMAIN and _PREFERRED_DOMAIN[0] in domains:
+        p = _PREFERRED_DOMAIN[0]
+        return [p] + [d for d in domains if d != p]
+    return list(domains)
+
+
 def _fetch_kline_segment(symbol, start_date, end_date, adjust, domains, retry=2):
     """拉取单段K线（腾讯API单次上限约640条，超过会截断）"""
     for i in range(max(retry, 3)):
-        for domain in domains:
+        for domain in _ordered_domains(domains):
             url = f'https://{domain}/appstock/app/fqkline/get?param={symbol},day,{start_date},{end_date},640,{adjust}'
             try:
                 r = requests.get(url, headers=HEADERS, timeout=20)
@@ -103,6 +116,7 @@ def _fetch_kline_segment(symbol, start_date, end_date, adjust, domains, retry=2)
                             klines = v
                             break
                 if klines:
+                    _PREFERRED_DOMAIN[:] = [domain]
                     return _normalize_klines(klines)
             except Exception:
                 continue
@@ -126,21 +140,56 @@ def fetch_kline_tencent(code, market, start_date='2016-01-01', end_date='2026-12
     else:
         symbol = f'{market}{code}'
 
-    # 双域名fallback：proxy域名在部分网络不可达（如GitHub海外runner），回退官方域名。
+    # 三域名 fallback（同属腾讯 fqkline 接口，返回口径完全一致，均为前复权）：
+    #   - proxy.finance.qq.com/ifzqgtimg ：海外 runner 曾不可达
+    #   - web.ifzq.gtimg.cn              ：本机 2026-12-05 稳定返回 HTTP 501（WAF 拦截页）
+    #   - ifzq.gtimg.cn                  ：去掉 web 前缀的同接口域名，实测 200 且数据逐日一致
     # 注意域名后不要再带 /app：下方拼的是 /appstock/app/fqkline/get，
     # 旧写法会拼成 .../app/appstock/... 返回 code=11 空数据。
-    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn']
+    domains = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn']
 
     start_year = int(str(start_date)[:4])
     end_year = int(str(end_date)[:4])
 
     all_klines = []
+    got_years = {}
     for year in range(start_year, end_year + 1):
         seg_start = f'{year}-01-01' if year > start_year else start_date
         seg_end = f'{year}-12-31' if year < end_year else end_date
         kl = _fetch_kline_segment(symbol, seg_start, seg_end, adjust, domains, retry)
         if kl:
             all_klines.extend(kl)
+            got_years[year] = True
+        else:
+            got_years[year] = False
+
+    # 中间年份缺口校验：成立日之前的空段正常，首个有数据年份之后的空段都是缺口
+    # （含末尾年份缺失——那会让数据看起来"没更新"而不是"缺历史"）。
+    # 限流会造成随机空段，先等待再补拉两轮；仍缺失则抛错，宁可当日不更新也不写残缺历史。
+    if all_klines and not all(got_years.values()):
+        ok_years = [y for y, ok in got_years.items() if ok]
+        gaps = [y for y in range(min(ok_years), end_year + 1) if not got_years.get(y, False)]
+        for wait in (5, 12):
+            if not gaps:
+                break
+            print(f'    ! {symbol} 中间年份缺口 {gaps}，等待 {wait}s 后补拉')
+            time.sleep(wait)
+            still = []
+            for year in gaps:
+                seg_start = f'{year}-01-01' if year > start_year else start_date
+                seg_end = f'{year}-12-31' if year < end_year else end_date
+                kl = _fetch_kline_segment(symbol, seg_start, seg_end, adjust, domains, retry)
+                if kl:
+                    all_klines.extend(kl)
+                    got_years[year] = True
+                else:
+                    still.append(year)
+            gaps = still
+        if gaps:
+            raise RuntimeError(
+                f'{symbol} 中间年份缺口 {gaps} 补拉失败，拒绝写入不完整历史'
+                f'（会导致回测起点漂移、指标失真）'
+            )
 
     if not all_klines:
         return None
@@ -278,6 +327,29 @@ def get_rebalance_dates(prices, weekday=REBALANCE_WEEKDAY):
     return dates
 
 
+# 季度再平衡：每季最后一个交易日（3/6/9/12 月末）
+QUARTER_END_MONTHS = (3, 6, 9, 12)
+
+
+def get_quarterly_rebalance_dates(prices, months=QUARTER_END_MONTHS):
+    """获取季度调仓日：每年 3/6/9/12 月的最后一个交易日。
+
+    与 get_rebalance_dates 的差异：
+      · 周频按 weekday 取日；季频按「月份最后一个交易日」取日，
+        因此不会落在周末或休市日。
+      · 同样在末尾补上最后一个交易日，保证持仓表能显示最新状态。
+
+    供「等权再平衡」使用；动量轮动与相对强弱仍用周频 get_rebalance_dates。
+    """
+    last_of_month = {}
+    for d in prices.index:
+        last_of_month[(d.year, d.month)] = d
+    dates = [d for (y, m), d in sorted(last_of_month.items()) if m in months]
+    if prices.index[-1] not in dates:
+        dates.append(prices.index[-1])
+    return dates
+
+
 # ============================================================
 # 策略实现
 # ============================================================
@@ -324,8 +396,11 @@ def strategy_momentum_rotation(prices):
 
 def strategy_equal_weight(prices):
     """
-    策略B - 等权再平衡
-    50/50 起投，每个再平衡日回到 50/50，其余时间权重随价格自然漂移
+    策略B - 等权再平衡（季度再平衡）
+    50/50 起投，每季最后一个交易日回到 50/50，其余时间权重随价格自然漂移
+
+    调仓频率变更（2026-12-05）：周频 → 季频（每年 3/6/9/12 月最后一个交易日）。
+    季频显著降低换手与交易成本，代价是漂移偏离 50/50 的幅度会更大。
 
     修复说明（2026-11-30）：
     旧实现 positions = pd.DataFrame(0.5, ...) 之后从未修改，导致
@@ -343,7 +418,10 @@ def strategy_equal_weight(prices):
     target = 1.0 / n_etf
 
     daily_returns = prices.pct_change().fillna(0)
-    rebal_set = set(get_rebalance_dates(prices))
+    # 2026-12-05：由周频改为季频（每季最后一个交易日）。
+    # 动量轮动与相对强弱仍用周频 get_rebalance_dates，不受影响。
+    rebal_dates = get_quarterly_rebalance_dates(prices)
+    rebal_set = set(rebal_dates)
 
     returns = pd.Series(0.0, index=prices.index, dtype='float64')
     positions = pd.DataFrame(0.0, index=prices.index, columns=etf_cols, dtype='float64')
@@ -373,7 +451,7 @@ def strategy_equal_weight(prices):
         for c in etf_cols:
             positions.at[date, c] = cur[c]
 
-    print(f"    再平衡 {len(rebal_set)} 次，累计成本 {total_cost*100:.2f}%")
+    print(f"    季度再平衡 {len(rebal_set)} 次，累计成本 {total_cost*100:.2f}%")
     return returns, positions
 
 
@@ -430,11 +508,16 @@ def strategy_relative_strength(prices):
 # ============================================================
 # 输出JSON
 # ============================================================
-def strategy_to_json(nav, name, stype, metrics, positions=None, etf_names=None):
+def strategy_to_json(nav, name, stype, metrics, positions=None, etf_names=None,
+                      rebal_dates=None):
     """策略净值转JSON
 
     etf_names: {code: 显示名} 映射，提供时 current_holding 用可读名，
                否则直接用code。前端 fmtCurrentHolding 兼容两种格式。
+
+    rebal_dates: 显式指定调仓日列表。不同策略调仓频率不同
+               （周频 / 季频），若统一用 get_rebalance_dates 会让季频策略的
+               持仓记录按周生成，与真实调仓日不符。缺省时回退到周频。
 
     重要：metrics 一律由「将要写进 JSON 的 nav」反算，保证卡片数字与曲线
     终点完全一致（旧版 calc_metrics 用完整收益率序列，而 nav/nav[0] 会丢掉
@@ -463,9 +546,11 @@ def strategy_to_json(nav, name, stype, metrics, positions=None, etf_names=None):
     # 持仓记录（最近52周）
     if positions is not None:
         holdings = []
-        # 必须与策略内部使用同一套调仓日（get_rebalance_dates 含最后交易日），
-        # 否则最后一天若为非周五，调仓记录会缺失，造成持仓表"没更新"的假象
-        rebal_dates = get_rebalance_dates(positions)
+        # 必须与策略内部使用同一套调仓日（含最后交易日），
+        # 否则最后一天若非调仓日，调仓记录会缺失，造成持仓表"没更新"的假象。
+        # 调用方可用 rebal_dates 传入该策略自己的频率（等权为季频）。
+        if rebal_dates is None:
+            rebal_dates = get_rebalance_dates(positions)
         for d in rebal_dates[-52:]:
             h = {'date': d.strftime('%Y-%m-%d')}
             for c in positions.columns:
@@ -544,8 +629,9 @@ def main():
         metrics['strategy_type'] = stype
         all_metrics.append(metrics)
 
-        # 保存JSON
-        jdata = strategy_to_json(nav, name, stype, metrics, positions)
+        # 保存JSON（等权为季频调仓，持仓记录须用同一套调仓日）
+        rb = get_quarterly_rebalance_dates(prices) if stype == 'equal_weight' else None
+        jdata = strategy_to_json(nav, name, stype, metrics, positions, rebal_dates=rb)
         path = os.path.join(STRATEGY_DIR, f'{stype}.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(jdata, f, ensure_ascii=False)

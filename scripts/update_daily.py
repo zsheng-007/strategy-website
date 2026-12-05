@@ -27,10 +27,11 @@ from backtest import (
     fetch_kline_tencent, prepare_prices, prepare_benchmarks,
     strategy_momentum_rotation, strategy_equal_weight, strategy_relative_strength,
     calc_nav, calc_metrics, strategy_to_json, benchmark_to_json,
-    get_rebalance_dates,
+    get_rebalance_dates, get_quarterly_rebalance_dates,
 )
 import multi_asset
 import no_industry
+import dividend_nasdaq_daily
 
 # 推送通知配置（通过环境变量传入，避免硬编码）
 # 支持企业微信机器人 / 钉钉机器人 / 飞书机器人 / 自定义webhook
@@ -214,7 +215,9 @@ def main():
         all_positions[stype] = positions
 
         # 保存JSON
-        jdata = strategy_to_json(nav, name, stype, metrics, positions)
+        # 等权为季频调仓，持仓记录须用同一套调仓日，否则会按周生成、与实际不符
+        rb = get_quarterly_rebalance_dates(prices) if stype == 'equal_weight' else None
+        jdata = strategy_to_json(nav, name, stype, metrics, positions, rebal_dates=rb)
         path = os.path.join(STRATEGY_DIR, f'{stype}.json')
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(jdata, f, ensure_ascii=False)
@@ -265,6 +268,20 @@ def main():
                 with open(path, 'w', encoding='utf-8') as f:
                     json.dump(jdata, f, ensure_ascii=False)
                 print(f"  -> {path}")
+
+    # 3.7 红利低波+纳指等权（半年再平衡，独立数据源）
+    print("\n  计算红利低波+纳指等权(半年再平衡)...")
+    try:
+        dn_metrics = dividend_nasdaq_daily.run_daily()
+        if dn_metrics:
+            dn_metrics['strategy_type'] = 'dividend_nasdaq_equal'
+            all_metrics.append(dn_metrics)
+            print(f"    -> 已更新: dividend_nasdaq_equal.json "
+                  f"({dn_metrics.get('start_date')} ~ {dn_metrics.get('end_date')})")
+        else:
+            record_skip('红利低波+纳指等权', 'run_daily 未返回 metrics')
+    except Exception as e:
+        record_failure('红利低波+纳指等权', e)
 
     # 4.5 挂载「价值成长轮动策略2」静态回测快照
     # 该策略由独立回测程序（index_prices.csv，日频比值轮动）生成，不在每日腾讯行情更新链路内。
