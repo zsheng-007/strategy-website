@@ -1,0 +1,120 @@
+name: 站点维护巡检
+
+# 频率（UTC 书写，注释为北京时间）：
+#   - 每日 19:15 UTC = 次日 03:15 CST：配置自检 + 健康检查 + 依赖/安全 + 证书
+#   - 每周日 18:45 UTC = 周一 02:45 CST：数据备份 + 日志/临时文件清理
+#   - 任意时刻可手动触发，并可用 dry_run 演练
+on:
+  schedule:
+    - cron: '15 19 * * *'
+    - cron: '45 18 * * 0'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: '任务（all / config,health / backup / cleanup，逗号分隔）'
+        required: false
+        default: 'all'
+      dry_run:
+        description: '只演练，不写盘/不删除/不提交'
+        type: boolean
+        required: false
+        default: false
+
+# 与自身的其他运行串行，避免两个任务同时改 data/maintenance/status.json
+concurrency:
+  group: site-maintenance
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # 仅用于提交维护状态文件
+
+jobs:
+  maintenance:
+    name: 维护巡检
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: 安装依赖基线
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          else
+            pip install pandas numpy requests
+          fi
+
+      - name: 解析本次任务
+        id: plan
+        run: |
+          CRON="${{ github.event.schedule }}"
+          INPUT="${{ github.event.inputs.task }}"
+          if [ -n "$INPUT" ]; then
+            TASK="$INPUT"
+          elif [ "$CRON" = "45 18 * * 0" ]; then
+            TASK="backup,cleanup"
+          else
+            TASK="config,health,deps,security,cert"
+          fi
+          echo "task=$TASK" >> "$GITHUB_OUTPUT"
+          echo "本次任务：$TASK"
+
+      - name: 执行维护任务
+        id: run
+        env:
+          NOTIFY_WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK }}
+          NOTIFY_SECRET: ${{ secrets.NOTIFY_SECRET }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ARGS="--task ${{ steps.plan.outputs.task }} --source ci"
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          echo "python scripts/maintenance.py $ARGS"
+          python scripts/maintenance.py $ARGS
+
+      - name: 上传运行日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maintenance-logs-${{ github.run_number }}
+          path: logs/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: 记录维护状态
+        # 失败也要记录（状态文件里 overall=FAIL），方便面板/后续复盘；dry-run 不提交
+        if: always() && github.event.inputs.dry_run != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/maintenance/status.json || true
+          if git diff --staged --quiet; then
+            echo "状态无变化，跳过提交"
+            exit 0
+          fi
+          git commit -m "🧰 维护巡检状态 $(date -u '+%Y-%m-%d %H:%M') UTC"
+          # 与日更提交并发时可能被拒，rebase 后重试一次，避免维护记录丢失
+          git push || (git pull --rebase --autostash && git push)
+
+      - name: 汇总
+        if: always()
+        run: |
+          {
+            echo "### 维护巡检结束"
+            echo ""
+            echo "- 任务：\`${{ steps.plan.outputs.task }}\`"
+            echo "- 结果：\`${{ steps.run.outcome }}\`"
+            echo "- 状态文件：\`data/maintenance/status.json\`"
+            echo "- 日志：本次运行的 Artifacts → \`maintenance-logs-${{ github.run_number }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
