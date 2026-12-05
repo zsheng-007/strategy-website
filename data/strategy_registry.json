@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-05 10:45:00+0800",
+  "policy": {
+    "rule": "末位淘汰",
+    "dims": [
+      "backtest.annual_return",
+      "backtest.sharpe",
+      "backtest.max_drawdown",
+      "y1"
+    ],
+    "veto": [
+      "status != active",
+      "stale == true",
+      "trading_days < 252"
+    ],
+    "min_active": 3,
+    "note": "多维投票：各维度分别排名，统计垫底次数；垫底最多者为末位，并列取综合名次和最差者。被否决项（数据陈旧/样本不足/已下架）不参与判定，避免因未更新而被误淘汰。数据文件一律保留，下架只作用于展示与启用状态。"
+  },
+  "strategies": {
+    "momentum": { "status": "active" },
+    "equal_weight": { "status": "active" },
+    "relative_strength": {
+      "status": "retired",
+      "retired_at": "2026-12-05 10:45:00+0800",
+      "retired_by": "末位淘汰（自动判定 + 人工确认）",
+      "reason": "末位淘汰：在 4 个判定维度中垫底 2 项（年化收益 0.63% 最低、夏普比率 0.106 最低），综合名次和 16 为全部候选中最差；近一年实际收益 2.08%，最大回撤 -42.56% 接近最差。",
+      "evidence": {
+        "matrix_update_time": "2026-12-03 10:15:38",
+        "latest_data_date": "2026-12-03",
+        "backtest_annual_return": 0.63,
+        "backtest_sharpe": 0.106,
+        "backtest_max_drawdown": -42.56,
+        "y1_total_return": 2.08,
+        "worst_count": 2,
+        "dims_ranked": 4,
+        "rank_sum": 16,
+        "trading_days": 305
+      },
+      "restore_condition": "策略逻辑修订或参数重定后重新回测，且在同口径下综合名次不再垫底，可申请复牌。"
+    },
+    "no_industry": { "status": "active" },
+    "multi_asset": { "status": "active" },
+    "value_growth_rotation_2": { "status": "active" }
+  },
+  "history": [
+    {
+      "at": "2026-12-05 10:45:00+0800",
+      "action": "retire",
+      "strategy_type": "relative_strength",
+      "reason": "末位淘汰：年化 0.63% 与夏普 0.106 双项垫底，综合名次和 16 最差。"
+    }
+  ]
+}
