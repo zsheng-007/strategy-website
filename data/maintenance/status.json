@@ -1,20 +1,24 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-01 11:26:22+0800",
+  "updated_at": "2026-12-06 00:56:43+0000",
   "overall": "WARN",
   "last_run": {
-    "source": "local",
+    "source": "ci",
     "tasks": [
-      "config"
+      "config",
+      "health",
+      "deps",
+      "security",
+      "cert"
     ],
-    "duration_s": 0.0,
+    "duration_s": 3.5,
     "counts": {
-      "OK": 6,
-      "WARN": 1,
+      "OK": 31,
+      "WARN": 3,
       "FAIL": 0,
-      "SKIP": 0
+      "SKIP": 1
     },
-    "python": "3.13.14"
+    "python": "3.12.16"
   },
   "tasks": {
     "config": {
@@ -24,6 +28,33 @@
       "warned": [
         "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
       ]
+    },
+    "health": {
+      "status": "OK",
+      "checks": 15,
+      "failed": [],
+      "warned": []
+    },
+    "deps": {
+      "status": "WARN",
+      "checks": 6,
+      "failed": [],
+      "warned": [
+        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0",
+        "CDN_SRI: ECharts 外链未加 integrity（SRI），CDN 被篡改时无法拦截"
+      ]
+    },
+    "security": {
+      "status": "OK",
+      "checks": 5,
+      "failed": [],
+      "warned": []
+    },
+    "cert": {
+      "status": "OK",
+      "checks": 2,
+      "failed": [],
+      "warned": []
     }
   },
   "history": [
@@ -169,6 +200,18 @@
       "source": "local",
       "statuses": {
         "config": "WARN"
+      }
+    },
+    {
+      "at": "2026-12-06 00:56:43+0000",
+      "overall": "WARN",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "OK",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
       }
     }
   ],
