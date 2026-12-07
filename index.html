@@ -1108,7 +1108,7 @@ function renderDetailCharts(stype) {
     series: [
       ...series.map(d => ({
         name: d.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-        data: d.data, smooth: true, symbol: 'none', connectNulls: true,
+        data: trimLeadingNulls(d.data), smooth: true, symbol: 'none', connectNulls: true,
         lineStyle: { color: d.color, width: d.width },
         areaStyle: d.name === meta.name ? { color: d.color, opacity: 0.07 } : undefined,
       })),
@@ -1153,7 +1153,7 @@ function renderComboChart() {
   const ddSeries = [];
   valid.forEach(k => {
     const meta = STRATEGY_META[k] || {};
-    const navs = dates.map(d => (navMaps[k][d] === undefined ? null : navMaps[k][d]));
+    const navs = trimLeadingNulls(dates.map(d => (navMaps[k][d] === undefined ? null : navMaps[k][d])));
     netSeries.push({
       name: meta.name || k, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
       data: navs, smooth: true, symbol: 'none', connectNulls: true,
@@ -1161,11 +1161,11 @@ function renderComboChart() {
       emphasis: { focus: 'series' },
     });
     let peak = -Infinity;
-    const dd = navs.map(v => {
+    const dd = trimLeadingNulls(navs.map(v => {
       if (v === null) return null;
       peak = Math.max(peak, v);
       return (v - peak) / peak * 100;
-    });
+    }));
     ddSeries.push({
       name: (meta.name || k) + ' · 回撤', type: 'line', xAxisIndex: 1, yAxisIndex: 1,
       data: dd, smooth: true, symbol: 'none', connectNulls: true,
@@ -1181,7 +1181,7 @@ function renderComboChart() {
     if (aligned && aligned.some(v => v !== null)) {
       netSeries.push({
         name: bmMeta.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-        data: aligned, smooth: true, symbol: 'none', connectNulls: true,
+        data: trimLeadingNulls(aligned), smooth: true, symbol: 'none', connectNulls: true,
         lineStyle: { color: bmMeta.color, width: 1.3, type: 'dotted' },
       });
     }
@@ -1317,6 +1317,26 @@ function renderReturnsMatrix() {
 // ============================================================
 // 渲染：对比
 // ============================================================
+// ============================================================
+// 序列前置空值处理
+// ============================================================
+// ECharts 的 connectNulls:true 会跨过「中间」的空值连线，但对序列**开头**的
+// 一长串 null 同样会连线——把 2025-08-28 才有数据的曲线，从 x 轴最左端（2016 年）
+// 一路画到起点，视觉上变成"这条策略从 2016 年就在跑"，并伴随一条陡峭的假斜线。
+//
+// 这里把开头/结尾的 null 整段裁掉：剩余部分仍保持与 dates 逐位对应（前置 null 换成
+// undefined，ECharts 不会为其落点），而中间的 null 依然交给 connectNulls 跨过，
+// 这样"策略起点不同"能被正确表达，又不会丢失偶发缺失日的连线。
+function trimLeadingNulls(arr) {
+  let s = 0, e = arr.length - 1;
+  while (s <= e && (arr[s] === null || arr[s] === undefined)) s++;
+  while (e >= s && (arr[e] === null || arr[e] === undefined)) e--;
+  if (s > e) return [];
+  const out = new Array(arr.length);
+  for (let i = s; i <= e; i++) out[i] = arr[i];
+  return out;
+}
+
 function renderCompare() {
   // 只取启用中的策略：下架策略必须从对比图与回撤图中一并退出，
   // 否则会与总览/详情不一致（这两处已按 strategyList() 过滤）。
@@ -1338,7 +1358,7 @@ function renderCompare() {
     data.nav.forEach(d => navMap[d.date] = d.nav);
     series.push({
       name: meta.name, type: 'line', smooth: true, symbol: 'none',
-      data: dates.map(d => navMap[d] || null),
+      data: trimLeadingNulls(dates.map(d => navMap[d] || null)),
       lineStyle: { color: meta.color, width: 2 },
       connectNulls: true,
     });
@@ -1351,7 +1371,7 @@ function renderCompare() {
     if (aligned && aligned.some(v => v !== null)) {
       series.push({
         name: meta.name, type: 'line', smooth: true, symbol: 'none',
-        data: aligned,
+        data: trimLeadingNulls(aligned),
         lineStyle: { color: meta.color, width: 1.2, type: 'dashed' },
         connectNulls: true,
       });
@@ -1409,7 +1429,7 @@ function renderCompare() {
     });
     ddSeries.push({
       name: meta.name, type: 'line', smooth: true, symbol: 'none',
-      data: ddData, lineStyle: { color: meta.color, width: 1.5 },
+      data: trimLeadingNulls(ddData), lineStyle: { color: meta.color, width: 1.5 },
       connectNulls: true,
     });
   }
