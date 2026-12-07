@@ -500,7 +500,7 @@ let charts = {};
 
 const STRATEGY_META = {
   'momentum': {
-    name: '动量轮动', desc: '过去4周动量最强的ETF满仓持有', color: '#ef4444',
+    name: '动量轮动', desc: '过去4周动量最强的ETF满仓持有', color: '#ff6b6b',
     full: `<p><b>策略原理：</b>经典截面动量策略。每周计算候选池内所有ETF过去4周（20个交易日）的涨幅，始终满仓持有动量最强的1只ETF，每周调仓时切换到新的榜首。</p>
 <p><b>调仓规则：</b>周频调仓。若榜首未变则持仓不动；榜首易主则全仓切换。换手主要来自动量排名的变化。</p>
 <p><b>适用场景：</b>单边趋势行情（如2019-2021年结构性行情）表现最佳；震荡市中易被反复打脸，产生较高磨损成本。</p>
@@ -520,28 +520,28 @@ const STRATEGY_META = {
 <p><b>适用场景：</b>适合风格轮动明显但节奏难把握的行情，攻守兼备。</p>
 <p><b>风险特征：</b>回撤介于等权与动量满仓之间，胜率较高但弹性不足。</p>` },
   'value_growth_rotation_2': {
-    name: '价值成长轮动策略2', desc: '创业板指/中证红利比值轮动，上穿0.62持红利、下穿0.40持创业板', color: '#06b6d4',
+    name: '价值成长轮动策略2', desc: '创业板指/中证红利比值轮动，上穿0.62持红利、下穿0.40持创业板', color: '#22d3ee',
     full: `<p><b>策略原理：</b>以创业板指与中证红利指数的点位比值 R 作为风格轮动信号。R 上穿 0.62 时切换持有中证红利（价值端），下穿 0.40 时切换持有创业板指（成长端），介于 0.40 与 0.62 之间时保持当前持仓不动。</p>
 <p><b>规则的实质：</b>这是一个双阈值迟滞带（hysteresis）状态机——只有「穿越」才换仓，带内与带外同侧停留都不动作，因此能显著抑制比值在阈值附近反复穿越造成的来回打脸。</p>
 <p><b>执行口径：</b>日频。每交易日收盘后计算一次比值并判定，信号日 T、T+1 生效；比值按 6 位小数量化后比较，端点归入穿越判定（保持区为严格开区间 0.40~0.62）；初始持仓默认中证红利；两条指数腿必须同一数据源、同一时点，任一腿缺失则该日不产生信号、不改持仓。</p>
 <p><b>回测口径：</b>2019-01-02 起，初始资金 100 万元，起点归一化为 1.00；单次全仓切换按卖出+买入两侧计提成本。</p>
 <p style="color:#f59e0b;"><b>局限与警报：</b>阈值 0.40 / 0.62 是在已知该段历史之后给定的，存在参数选择与前视偏差；回测起点比值已位于下轨之下时不会触发「下穿」，结果对起点与初始持仓敏感；指数本身不可交易，落地需映射 ETF 并承担跟踪误差与折溢价；中证红利成分股集中除息会机械压低分母、抬高比值，可能误触发上穿。本策略为阶段性回测快照，未纳入每日自动更新。</p>` },
   'no_industry': {
-    name: '无行业ETF轮动(小白兔)', desc: '25日动量+五层风控，28只跨资产ETF，信号触发调仓', color: '#8b5cf6',
+    name: '无行业ETF轮动(小白兔)', desc: '25日动量+五层风控，28只跨资产ETF，信号触发调仓', color: '#b794f6',
     full: `<p><b>策略原理：</b>复刻微信小程序"量化小白兔"的无行业轮动策略。在28只跨资产ETF池（商品/国际/港股/A股指数/债券）中，用<b>25日加权线性回归斜率×R²</b>计算趋势稳定性得分，近端权重更高，捕捉"涨得稳"的标的而非"涨得猛"的标的。</p>
 <p><b>持仓结构：</b>Top2分散——主仓70%+副仓30%，信号触发式调仓（非固定周期）：新榜首得分超过现持仓15%（换仓缓冲带）才切换，否则持仓不动，大幅降低磨损。</p>
 <p><b>五层风控：</b>①持仓标的单日跌幅&lt;-6%即时清仓（LOF溢价崩塌逃命线）；②主仓近3日累计跌幅&gt;10%判定趋势破坏清仓；③主仓跌出过滤池（动量转负/量能异常/近3日跌幅&gt;5%）清仓；④组合回撤&gt;10%整体降半仓，修复后自动恢复；⑤副仓独立止损。</p>
 <p><b>收益口径：</b>T+1无前视偏差——昨日收盘出信号，今日开盘建仓，今日收盘结算。</p>
 <p><b>风险特征：</b>高波动LOF（南方原油/白银）既是收益引擎也是回撤来源，逃命线将单日-10%脉冲的损失截断在一棒之内。</p>` },
   'dividend_nasdaq_equal': {
-    name: '红利低波+纳指等权', desc: '红利低波ETF(512890)与纳指ETF(513100)各50%，每半年再平衡', color: '#f97316',
+    name: '红利低波+纳指等权', desc: '红利低波ETF(512890)与纳指ETF(513100)各50%，每半年再平衡', color: '#fb923c',
     full: `<p><b>策略原理：</b>把「A股防御端」与「美股进攻端」两类低相关资产各配 50%，用固定的半年再平衡纪律强制高抛低吸。红利低波ETF(512890)提供高股息与低波动，纳指ETF(513100)提供成长弹性，两者相关性低，组合波动显著低于单一持仓。</p>
 <p><b>调仓规则：</b>半年一次。每年 6 月与 12 月的<b>最后一个交易日</b>收盘判定，次日（T+1）开盘执行，把漂移的权重调回 50/50。半年内权重自然漂移，<b>不做任何干预</b>——无止盈止损、无阈值触发、无趋势判断。</p>
 <p><b>执行口径：</b>单边交易成本 0.1%，卖出与买入两侧分别计提；初始资金 100 万元，净值起点归一化为 1.00。回测区间受红利低波ETF成立日（2019-01-18）约束。</p>
 <p><b>适用场景：</b>适合不想频繁盯盘、追求「睡得着觉」的长期配置者。半年调仓意味着极低换手与极低成本，收益来源是两类资产的长期溢价与再平衡的波动收割。</p>
 <p><b>风险特征：</b>回撤显著浅于单押成长类资产；牛市里会因红利端滞涨而跑输纯成长组合。</p>` },
   'multi_asset': {
-    name: '多元配置(风险平价)', desc: '风险平价模型，全球ETF+商品+债券月频再平衡', color: '#10b981',
+    name: '多元配置(风险平价)', desc: '风险平价模型，全球ETF+商品+债券月频再平衡', color: '#4ade80',
     full: `<p><b>策略原理：</b>机构级配置框架。资产池覆盖全球股票（美股/港股/A股）、商品（黄金/原油）、债券，按<b>风险平价</b>分配权重——波动大的资产占比小，波动小的占比大，使每类资产对组合的风险贡献相等。</p>
 <p><b>调仓规则：</b>月频再平衡。用20日滚动波动率倒数计算目标权重，偏离超阈值时调回，天然自带止损与再平衡纪律。</p>
 <p><b>适用场景：</b>全天候策略，任何单一资产崩塌对组合冲击有限，适合作为压舱石配置。</p>
@@ -550,8 +550,8 @@ const STRATEGY_META = {
 
 // 000922 = 中证红利（非中证A500，后者代码 000510）；文件与历史标签曾误标，已更正。
 const BENCHMARK_META = {
-  'csi_dividend': { name: '中证红利', color: '#22c55e' },
-  'sp500': { name: '标普500', color: '#a855f7' },
+  'csi_dividend': { name: '中证红利', color: '#f472b6' },
+  'sp500': { name: '标普500', color: '#facc15' },
 };
 
 // 基准按「日期」对齐到策略的 x 轴，禁止用切片数组按索引映射。
@@ -865,9 +865,10 @@ function renderMiniChart(stype) {
     series: [{
       type: 'line',
       data: data.nav.map(d => d.nav),
-      smooth: true,
+      smooth: false,
       symbol: 'none',
       lineStyle: { color: meta.color, width: 1.5 },
+      itemStyle: { color: meta.color },
       areaStyle: { color: meta.color, opacity: 0.1 },
     }],
   });
@@ -1108,13 +1109,16 @@ function renderDetailCharts(stype) {
     series: [
       ...series.map(d => ({
         name: d.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-        data: trimLeadingNulls(d.data), smooth: true, symbol: 'none', connectNulls: true,
-        lineStyle: { color: d.color, width: d.width },
+        color: d.color,
+        data: trimLeadingNulls(d.data), smooth: false, symbol: 'none', connectNulls: true,
+        itemStyle: { color: d.color },
+        lineStyle: { color: d.color, width: d.width, type: d.name === meta.name ? 'solid' : 'dashed' },
+        emphasis: { focus: 'series' },
         areaStyle: d.name === meta.name ? { color: d.color, opacity: 0.07 } : undefined,
       })),
       {
         name: '回撤', type: 'line', xAxisIndex: 1, yAxisIndex: 1,
-        data: drawdowns, symbol: 'none', smooth: true,
+        data: drawdowns, symbol: 'none', smooth: false,
         lineStyle: { color: '#ef4444', width: 1.3 },
         areaStyle: { color: '#ef4444', opacity: 0.18 },
         tooltip: { valueFormatter: v => v ? v.toFixed(2) + '%' : '0%' },
@@ -1156,7 +1160,9 @@ function renderComboChart() {
     const navs = trimLeadingNulls(dates.map(d => (navMaps[k][d] === undefined ? null : navMaps[k][d])));
     netSeries.push({
       name: meta.name || k, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-      data: navs, smooth: true, symbol: 'none', connectNulls: true,
+      color: meta.color,
+      data: navs, smooth: false, symbol: 'none', connectNulls: true,
+      itemStyle: { color: meta.color },
       lineStyle: { color: meta.color, width: 2.4 },
       emphasis: { focus: 'series' },
     });
@@ -1168,8 +1174,11 @@ function renderComboChart() {
     }));
     ddSeries.push({
       name: (meta.name || k) + ' · 回撤', type: 'line', xAxisIndex: 1, yAxisIndex: 1,
-      data: dd, smooth: true, symbol: 'none', connectNulls: true,
-      lineStyle: { color: meta.color, width: 1.3, type: 'dashed', opacity: 0.85 },
+      color: meta.color,
+      data: dd, smooth: false, symbol: 'none', connectNulls: true,
+      itemStyle: { color: meta.color },
+      lineStyle: { color: meta.color, width: 1.5, type: 'dashed', opacity: 0.85 },
+      emphasis: { focus: 'series' },
       tooltip: { valueFormatter: v => (v === null ? '--' : v.toFixed(2) + '%') },
     });
   });
@@ -1181,8 +1190,11 @@ function renderComboChart() {
     if (aligned && aligned.some(v => v !== null)) {
       netSeries.push({
         name: bmMeta.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-        data: trimLeadingNulls(aligned), smooth: true, symbol: 'none', connectNulls: true,
-        lineStyle: { color: bmMeta.color, width: 1.3, type: 'dotted' },
+        color: bmMeta.color,
+        data: trimLeadingNulls(aligned), smooth: false, symbol: 'none', connectNulls: true,
+        itemStyle: { color: bmMeta.color },
+        lineStyle: { color: bmMeta.color, width: 1.6, type: 'dotted' },
+        emphasis: { focus: 'series' },
       });
     }
   }
@@ -1201,6 +1213,7 @@ function renderComboChart() {
       data: allSeries.map(s => s.name),
       textStyle: { color: '#8b949e' },
       pageTextStyle: { color: '#8b949e' },
+      itemWidth: 26, itemHeight: 12, itemGap: 14,
     },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     grid: [
@@ -1350,6 +1363,9 @@ function renderCompare() {
   const dates = [...allDates].sort();
 
   // 净值对比图
+  // 注意：图例色块取自 itemStyle.color，仅设 lineStyle.color 时图例会退回 ECharts 默认调色盘，
+  // 导致「图例颜色与曲线颜色不一致」。因此三者（color / itemStyle / lineStyle）必须同时指定。
+  // smooth 一律关闭：平滑插值会在陡峭跳变处过冲，画出数据中并不存在的弧线。
   const series = [];
   for (const [stype, data] of activeEntries) {
     if (!data) continue;
@@ -1357,9 +1373,12 @@ function renderCompare() {
     const navMap = {};
     data.nav.forEach(d => navMap[d.date] = d.nav);
     series.push({
-      name: meta.name, type: 'line', smooth: true, symbol: 'none',
+      name: meta.name, type: 'line', smooth: false, symbol: 'none',
+      color: meta.color,
       data: trimLeadingNulls(dates.map(d => navMap[d] || null)),
-      lineStyle: { color: meta.color, width: 2 },
+      itemStyle: { color: meta.color },
+      lineStyle: { color: meta.color, width: 2.2 },
+      emphasis: { focus: 'series' },
       connectNulls: true,
     });
   }
@@ -1370,9 +1389,12 @@ function renderCompare() {
     const aligned = benchmarkSeries(bm, dates);
     if (aligned && aligned.some(v => v !== null)) {
       series.push({
-        name: meta.name, type: 'line', smooth: true, symbol: 'none',
+        name: meta.name, type: 'line', smooth: false, symbol: 'none',
+        color: meta.color,
         data: trimLeadingNulls(aligned),
-        lineStyle: { color: meta.color, width: 1.2, type: 'dashed' },
+        itemStyle: { color: meta.color },
+        lineStyle: { color: meta.color, width: 1.6, type: 'dashed' },
+        emphasis: { focus: 'series' },
         connectNulls: true,
       });
     }
@@ -1381,8 +1403,13 @@ function renderCompare() {
   const chart = echarts.init(document.getElementById('compareChart'));
   chart.setOption({
     tooltip: { trigger: 'axis' },
-    legend: { data: series.map(s => s.name), textStyle: { color: '#8b949e' }, top: 0 },
-    grid: { top: 40, bottom: 30, left: 60, right: 20 },
+    legend: {
+      data: series.map(s => s.name),
+      textStyle: { color: '#8b949e' },
+      itemWidth: 26, itemHeight: 12, itemGap: 14,
+      top: 0,
+    },
+    grid: { top: 44, bottom: 30, left: 60, right: 20 },
     xAxis: { type: 'category', data: dates, axisLabel: { color: '#8b949e', fontSize: 11 } },
     yAxis: { type: 'value', scale: true, axisLabel: { color: '#8b949e', formatter: v => v.toFixed(2) } },
     series,
@@ -1428,16 +1455,25 @@ function renderCompare() {
       return (v - peak) / peak * 100;
     });
     ddSeries.push({
-      name: meta.name, type: 'line', smooth: true, symbol: 'none',
-      data: trimLeadingNulls(ddData), lineStyle: { color: meta.color, width: 1.5 },
+      name: meta.name, type: 'line', smooth: false, symbol: 'none',
+      color: meta.color,
+      data: trimLeadingNulls(ddData),
+      itemStyle: { color: meta.color },
+      lineStyle: { color: meta.color, width: 1.8 },
+      emphasis: { focus: 'series' },
       connectNulls: true,
     });
   }
   const ddChart = echarts.init(document.getElementById('drawdownChart'));
   ddChart.setOption({
     tooltip: { trigger: 'axis', formatter: p => p.map(x => `${x.seriesName}: ${x.value ? x.value.toFixed(2) : 'N/A'}%`).join('<br/>') },
-    legend: { data: ddSeries.map(s => s.name), textStyle: { color: '#8b949e' }, top: 0 },
-    grid: { top: 40, bottom: 30, left: 60, right: 20 },
+    legend: {
+      data: ddSeries.map(s => s.name),
+      textStyle: { color: '#8b949e' },
+      itemWidth: 26, itemHeight: 12, itemGap: 14,
+      top: 0,
+    },
+    grid: { top: 44, bottom: 30, left: 60, right: 20 },
     xAxis: { type: 'category', data: dates, axisLabel: { color: '#8b949e', fontSize: 11 } },
     yAxis: { type: 'value', axisLabel: { color: '#8b949e', formatter: '{value}%' } },
     series: ddSeries,
