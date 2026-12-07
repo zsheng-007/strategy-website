@@ -1,58 +1,32 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-06 00:56:43+0000",
-  "overall": "WARN",
+  "updated_at": "2026-12-07 00:41:07+0000",
+  "overall": "OK",
   "last_run": {
     "source": "ci",
     "tasks": [
-      "config",
-      "health",
-      "deps",
-      "security",
-      "cert"
+      "backup",
+      "cleanup"
     ],
-    "duration_s": 3.5,
+    "duration_s": 0.1,
     "counts": {
-      "OK": 31,
-      "WARN": 3,
+      "OK": 5,
+      "WARN": 0,
       "FAIL": 0,
-      "SKIP": 1
+      "SKIP": 0
     },
     "python": "3.12.16"
   },
   "tasks": {
-    "config": {
-      "status": "WARN",
-      "checks": 7,
-      "failed": [],
-      "warned": [
-        "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
-      ]
-    },
-    "health": {
-      "status": "OK",
-      "checks": 15,
-      "failed": [],
-      "warned": []
-    },
-    "deps": {
-      "status": "WARN",
-      "checks": 6,
-      "failed": [],
-      "warned": [
-        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0",
-        "CDN_SRI: ECharts 外链未加 integrity（SRI），CDN 被篡改时无法拦截"
-      ]
-    },
-    "security": {
-      "status": "OK",
-      "checks": 5,
-      "failed": [],
-      "warned": []
-    },
-    "cert": {
+    "backup": {
       "status": "OK",
       "checks": 2,
+      "failed": [],
+      "warned": []
+    },
+    "cleanup": {
+      "status": "OK",
+      "checks": 3,
       "failed": [],
       "warned": []
     }
@@ -213,9 +187,24 @@
         "security": "OK",
         "cert": "OK"
       }
+    },
+    {
+      "at": "2026-12-07 00:41:07+0000",
+      "overall": "OK",
+      "source": "ci",
+      "statuses": {
+        "backup": "OK",
+        "cleanup": "OK"
+      }
     }
   ],
   "backups": [
+    {
+      "name": "data-20261207-004106.tar.gz",
+      "bytes": 120930,
+      "sha256": "b0c72cdcbc60dbd2a2c374cb941c0643998793e4a13997dca0ef8cda3208b68b",
+      "at": "2026-12-07T00:41:06"
+    },
     {
       "name": "data-20261201-112622.tar.gz",
       "bytes": 83218,
