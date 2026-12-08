@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-07 01:10:23+0000",
+  "updated_at": "2026-12-08 06:26:00+0000",
   "overall": "WARN",
   "last_run": {
     "source": "ci",
@@ -11,7 +11,7 @@
       "security",
       "cert"
     ],
-    "duration_s": 3.3,
+    "duration_s": 3.5,
     "counts": {
       "OK": 31,
       "WARN": 3,
@@ -225,6 +225,18 @@
     },
     {
       "at": "2026-12-07 01:10:23+0000",
+      "overall": "WARN",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "OK",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-08 06:26:00+0000",
       "overall": "WARN",
       "source": "ci",
       "statuses": {
