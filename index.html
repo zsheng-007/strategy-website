@@ -3,8 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>志胜投资策略</title>
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<title>志胜投资策略｜A股ETF量化策略与市场温度</title>
+<meta name="description" content="志胜投资策略展示A股ETF量化策略、净值与回撤对比、市场温度计及价值成长轮动信号，数据仅供研究参考，不构成投资建议。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0d1117">
+<link rel="canonical" href="https://zsheng-007.github.io/strategy-website/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="志胜投资策略">
+<meta property="og:title" content="志胜投资策略｜A股ETF量化策略与市场温度">
+<meta property="og:description" content="A股ETF量化策略、净值与回撤对比、市场温度计及价值成长轮动信号。数据仅供研究参考，不构成投资建议。">
+<meta property="og:url" content="https://zsheng-007.github.io/strategy-website/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="志胜投资策略｜A股ETF量化策略与市场温度">
+<meta name="twitter:description" content="A股ETF量化策略、净值与回撤对比、市场温度计及价值成长轮动信号。">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js" integrity="sha384-o5uz97et3bErHvpKfD4Jz4n0JfhJDWABFuF4NP+iEEDxE1VwMWJ19QGR0lqFZnr6" crossorigin="anonymous"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"志胜投资策略","url":"https://zsheng-007.github.io/strategy-website/","description":"A股ETF量化策略、净值与回撤对比、市场温度计及价值成长轮动信号。","inLanguage":"zh-CN"}
+</script>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -13,11 +30,11 @@
   --bg-hover: #232b3d;
   --border: #30363d;
   --text-primary: #e6edf3;
-  --text-secondary: #8b949e;
-  --text-muted: #6e7681;
+  --text-secondary: #a8b3c1;
+  --text-muted: #9aa4b2;
   --accent: #58a6ff;
-  --accent-hover: #79b8ff;
-  --up: #ef4444;
+  --accent-hover: #9cc9ff;
+  --up: #ff6b6b;
   --down: #22c55e;
   --gold: #d4af37;
   --shadow: 0 8px 24px rgba(0,0,0,0.4);
@@ -29,14 +46,38 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   min-height: 100vh;
+  font-size: 16px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
+button, input, select, textarea { font: inherit; }
+a { color: inherit; }
+:focus-visible {
+  outline: 3px solid var(--accent-hover);
+  outline-offset: 3px;
+}
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
+}
+.skip-link {
+  position: fixed; top: 8px; left: 8px; z-index: 1000;
+  transform: translateY(-150%);
+  padding: 10px 16px; border-radius: 8px;
+  background: var(--accent); color: #06121f;
+  font-weight: 700; text-decoration: none;
+}
+.skip-link:focus { transform: translateY(0); }
+
 /* Header */
 .header {
-  background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+  background: linear-gradient(135deg, rgba(13,17,23,0.96) 0%, rgba(22,27,34,0.96) 100%);
   border-bottom: 1px solid var(--border);
-  padding: 16px 24px;
+  padding: 12px 24px;
   position: sticky; top: 0; z-index: 100;
   backdrop-filter: blur(12px);
 }
@@ -63,23 +104,31 @@ body {
 
 /* Nav */
 .nav {
-  display: flex; gap: 4px; margin-top: 12px;
+  display: flex; gap: 4px; margin-top: 8px;
+  overflow-x: auto; overscroll-behavior-inline: contain;
+  scrollbar-width: thin; padding-bottom: 2px;
 }
 .nav-item {
-  padding: 6px 16px; border-radius: 8px;
-  font-size: 14px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 8px 16px; border-radius: 8px;
+  flex: 0 0 auto;
+  font-size: 14px; font-weight: 500;
+  text-decoration: none; white-space: nowrap;
   color: var(--text-secondary);
-  transition: all 0.2s;
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
 .nav-item.active {
-  background: var(--accent); color: #fff;
+  background: rgba(88,166,255,0.16);
+  color: #cfe8ff;
+  box-shadow: inset 0 0 0 1px rgba(88,166,255,0.55);
 }
 
 /* Container */
 .container {
   max-width: 1400px; margin: 0 auto;
   padding: 24px;
+  scroll-margin-top: 132px;
 }
 
 /* Cards */
@@ -89,22 +138,29 @@ body {
   border-radius: 12px;
   padding: 20px;
   margin-bottom: 16px;
-  transition: border-color 0.2s;
+  scroll-margin-top: 132px;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .card:hover { border-color: var(--accent); }
 .card-title {
-  font-size: 18px; font-weight: 600;
+  font-size: 19px; font-weight: 650; line-height: 1.35;
   margin-bottom: 4px;
 }
 .card-subtitle {
-  font-size: 13px; color: var(--text-secondary);
+  font-size: 14px; line-height: 1.65; color: var(--text-secondary);
   margin-bottom: 16px;
+}
+.strategy-card { text-decoration: none; color: inherit; }
+.strategy-card:hover, .strategy-card:focus-visible { border-color: var(--accent); }
+.strategy-card-link {
+  display: inline-flex; align-items: center; min-height: 32px;
+  margin-top: 4px; color: var(--accent); font-size: 13px; font-weight: 600;
 }
 
 /* Strategy Grid */
 .strategy-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: 16px;
 }
 
@@ -190,7 +246,7 @@ body {
   vertical-align: bottom;
 }
 .rm-th-bt { background: rgba(212,175,55,0.06) !important; }
-.rm-sub { font-size: 10px; font-weight: 400; opacity: 0.75; }
+.rm-sub { font-size: 11px; font-weight: 400; opacity: 0.9; }
 .rm-td-live { vertical-align: middle; }
 .rm-td-bt {
   background: rgba(212,175,55,0.06);
@@ -198,12 +254,12 @@ body {
   vertical-align: middle;
 }
 .rm-td-na {
-  color: var(--text-muted); font-size: 11px;
-  text-align: center; opacity: 0.6;
+  color: var(--text-muted); font-size: 12px;
+  text-align: center;
 }
-.rm-total { font-weight: 600; font-size: 13px; line-height: 1.3; }
-.rm-ann { font-size: 10px; color: var(--text-muted); line-height: 1.3; }
-.rm-days { font-size: 9px; color: var(--text-muted); opacity: 0.65; line-height: 1.3; }
+.rm-total { font-weight: 600; font-size: 13px; line-height: 1.4; }
+.rm-ann { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+.rm-days { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
 .rm-th-end {
   color: var(--text-muted); font-weight: 500; font-size: 11px;
   vertical-align: bottom; text-align: center;
@@ -211,15 +267,15 @@ body {
 .rm-td-end { vertical-align: middle; text-align: center; white-space: nowrap; }
 .rm-td-end .rm-end-date { font-size: 10px; color: var(--text-secondary); }
 .rm-stale {
-  display: inline-block; margin-top: 3px; padding: 1px 5px;
-  font-size: 9px; line-height: 1.5; border-radius: 3px;
-  color: #f59e0b; background: rgba(245,158,11,0.12);
+  display: inline-block; margin-top: 3px; padding: 1px 6px;
+  font-size: 11px; line-height: 1.5; border-radius: 3px;
+  color: #fbbf24; background: rgba(245,158,11,0.12);
   border: 1px solid rgba(245,158,11,0.35);
 }
 .rm-fresh {
-  display: inline-block; margin-top: 3px; padding: 1px 5px;
-  font-size: 9px; line-height: 1.5; border-radius: 3px;
-  color: var(--text-muted); background: rgba(148,163,184,0.10);
+  display: inline-block; margin-top: 3px; padding: 1px 6px;
+  font-size: 11px; line-height: 1.5; border-radius: 3px;
+  color: var(--text-secondary); background: rgba(148,163,184,0.10);
 }
 .rm-note {
   font-size: 11px; color: var(--text-muted); line-height: 1.8;
@@ -255,17 +311,18 @@ tbody tr:hover { background: var(--bg-hover); }
 
 /* Tabs */
 .tabs {
-  display: flex; gap: 2px;
+  display: flex; gap: 2px; overflow-x: auto;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+  margin-bottom: 16px; scrollbar-width: thin;
 }
 .tab {
-  padding: 8px 20px; cursor: pointer;
+  min-height: 44px; padding: 8px 20px; cursor: pointer;
+  flex: 0 0 auto;
   font-size: 14px; color: var(--text-secondary);
-  border-bottom: 2px solid transparent;
-  transition: all 0.2s;
+  background: transparent; border: 0; border-bottom: 2px solid transparent;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
 }
-.tab:hover { color: var(--text-primary); }
+.tab:hover { color: var(--text-primary); background: var(--bg-hover); }
 .tab.active {
   color: var(--accent);
   border-bottom-color: var(--accent);
@@ -278,10 +335,12 @@ tbody tr:hover { background: var(--bg-hover); }
 /* Footer */
 .footer {
   text-align: center; padding: 24px;
-  color: var(--text-muted); font-size: 12px;
+  color: var(--text-secondary); font-size: 13px;
   border-top: 1px solid var(--border);
   margin-top: 24px;
 }
+#compareTable, #holdingsTable { overflow-x: auto; }
+#compareTable table, #holdingsTable table { min-width: 720px; }
 
 /* Loading */
 .loading {
@@ -299,12 +358,23 @@ tbody tr:hover { background: var(--bg-hover); }
 
 /* Responsive */
 @media (max-width: 768px) {
-  .container { padding: 12px; }
+  .header { padding: 10px 12px; }
+  .nav { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
+  .container { padding: 16px 12px; }
   .strategy-grid { grid-template-columns: 1fr; }
   .header-info { display: none; }
+  .card { padding: 16px; }
   .chart-container { height: 300px; }
   .chart-container.combo { height: 440px; }
   .chart-container.combo3 { height: 500px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Note */
@@ -323,7 +393,7 @@ tbody tr:hover { background: var(--bg-hover); }
   margin-bottom: 8px;
 }
 .back-btn {
-  padding: 4px 12px; border-radius: 6px;
+  min-height: 44px; padding: 8px 14px; border-radius: 6px;
   background: var(--bg-secondary); cursor: pointer;
   font-size: 14px; color: var(--text-secondary);
   border: 1px solid var(--border);
@@ -334,33 +404,35 @@ tbody tr:hover { background: var(--bg-hover); }
 <link rel="stylesheet" href="ratio-signal.css">
 </head>
 <body>
+<a class="skip-link" href="#main-content">跳转到主要内容</a>
 
-<div class="header">
+<header class="header">
   <div class="header-inner">
     <div class="logo">志胜投资策略</div>
     <div class="header-info">
-      <span><span class="update-dot"></span>数据更新：<span id="updateTime">--</span></span>
+      <span><span class="update-dot" aria-hidden="true"></span>数据更新：<span id="updateTime">--</span></span>
       <span>ETF量化策略 · 日频自动更新</span>
     </div>
   </div>
-  <div class="nav header-inner" style="margin-top:8px;">
-    <div class="nav-item active" data-section="overview">策略总览</div>
-    <div class="nav-item" data-section="detail">策略详情</div>
-    <div class="nav-item" data-section="compare">策略对比</div>
-    <div class="nav-item" data-section="holdings">持仓记录</div>
-    <div class="nav-item" data-section="about">关于</div>
-  </div>
-</div>
+  <nav class="nav header-inner" aria-label="主导航">
+    <a class="nav-item active" href="#overview" data-section="overview" aria-controls="section-overview" aria-current="page">策略总览</a>
+    <a class="nav-item" href="#detail" data-section="detail" aria-controls="section-detail">策略详情</a>
+    <a class="nav-item" href="#compare" data-section="compare" aria-controls="section-compare">策略对比</a>
+    <a class="nav-item" href="#holdings" data-section="holdings" aria-controls="section-holdings">持仓记录</a>
+    <a class="nav-item" href="#about" data-section="about" aria-controls="section-about">关于</a>
+  </nav>
+</header>
 
-<div class="container">
+<main class="container" id="main-content" tabindex="-1">
   <!-- 策略总览 -->
-  <div class="section active" id="section-overview">
+  <section class="section active" id="section-overview" aria-labelledby="overview-heading">
+    <h1 class="visually-hidden" id="overview-heading">志胜投资策略：A股ETF量化策略总览</h1>
 
     <!-- 市场温度计（首屏显眼位置，独立模块，类名全部 temp- 前缀） -->
     <div class="temp-hero" id="marketTemperature">
       <div class="temp-head">
         <div>
-          <div class="temp-head-title"><span class="temp-head-mark"></span>市场温度计 <span class="temp-badge-demo" id="tempBadge">Wind 接口取数</span></div>
+          <h2 class="temp-head-title"><span class="temp-head-mark" aria-hidden="true"></span>市场温度计 <span class="temp-badge-demo" id="tempBadge">Wind 接口取数</span></h2>
           <div class="temp-head-sub">A股 / 港股 / 美股 · 估值分位温度 · <span id="tempUpdateTime">--</span></div>
         </div>
         <div class="temp-head-actions">
@@ -378,19 +450,19 @@ tbody tr:hover { background: var(--bg-hover); }
     <div class="rs-hero" id="rsHero">
       <div class="rs-head">
         <div>
-          <div class="rs-head-title"><span class="rs-head-mark"></span>价值成长轮动 · 比值信号
+          <h2 class="rs-head-title"><span class="rs-head-mark" aria-hidden="true"></span>价值成长轮动 · 比值信号
             <span class="rs-state" id="rsState">--</span>
-          </div>
+          </h2>
           <div class="rs-head-sub" id="rsHeadSub">创业板指 / 中证红利 · --</div>
         </div>
         <div class="rs-ranges">
-          <button type="button" class="rs-range-btn active" data-range="all">全部</button>
-          <button type="button" class="rs-range-btn" data-range="3y">近 3 年</button>
-          <button type="button" class="rs-range-btn" data-range="1y">近 1 年</button>
+          <button type="button" class="rs-range-btn active" data-range="all" aria-pressed="true">全部</button>
+          <button type="button" class="rs-range-btn" data-range="3y" aria-pressed="false">近 3 年</button>
+          <button type="button" class="rs-range-btn" data-range="1y" aria-pressed="false">近 1 年</button>
         </div>
       </div>
       <div class="rs-stats" id="rsStats"></div>
-      <div class="rs-chart" id="rsChart">
+      <div class="rs-chart" id="rsChart" aria-describedby="rsNote">
         <div class="rs-svg-wrap"></div>
         <div class="rs-tooltip" id="rsTip"></div>
       </div>
@@ -406,7 +478,7 @@ tbody tr:hover { background: var(--bg-hover); }
     </div>
 
     <div class="card">
-      <div class="card-title">投资策略概览</div>
+      <h2 class="card-title">投资策略概览</h2>
       <div class="card-subtitle">策略体系：价值/成长比值轮动 · 无行业全ETF轮动 · 多元资产配置</div>
       <div class="note">
         ℹ️ 数据更新：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频 / 月频 / 日频信号 / 信号触发） ｜ 数据源：腾讯行情<br>
@@ -415,56 +487,57 @@ tbody tr:hover { background: var(--bg-hover); }
       </div>
     </div>
     <div class="strategy-grid" id="strategyCards">
-      <div class="loading"><div class="loading-spinner"></div><p style="margin-top:12px;">加载策略数据...</p></div>
+      <div class="loading" role="status" aria-live="polite"><div class="loading-spinner" aria-hidden="true"></div><p style="margin-top:12px;">加载策略数据...</p></div>
     </div>
     <div id="retiredBox"></div>
-  </div>
+  </section>
 
   <!-- 策略详情 -->
-  <div class="section" id="section-detail">
+  <section class="section" id="section-detail" aria-labelledby="detail-heading">
     <div class="card">
-      <div class="card-title">策略详情（同标的池策略合并对比 + 全部策略指标与说明）</div>
+      <h2 class="card-title" id="detail-heading">策略详情（同标的池策略合并对比 + 全部策略指标与说明）</h2>
       <div class="card-subtitle">前三个同区间策略合并为一张对比图，其余策略保留各自的净值 / 基准 / 回撤三图合一；点击总览卡片可快速定位</div>
     </div>
     <div id="detailBody"></div>
-  </div>
+  </section>
 
   <!-- 策略对比 -->
-  <div class="section" id="section-compare">
+  <section class="section" id="section-compare" aria-labelledby="compare-heading">
+    <h2 class="visually-hidden" id="compare-heading">策略对比</h2>
     <div class="card">
-      <div class="card-title">多窗口收益一览表</div>
+      <h3 class="card-title">多窗口收益一览表</h3>
       <div class="card-subtitle">左6列＝近期实盘各窗口实际收益（括号内为实际年化）｜ 右2列＝全样本回测收益与回测年化</div>
       <div id="returnsMatrix"></div>
     </div>
     <div class="card">
-      <div class="card-title">策略净值对比</div>
+      <h3 class="card-title">策略净值对比</h3>
       <div class="card-subtitle">所有策略与基准指数的归一化净值曲线</div>
-      <div id="compareChart" class="chart-container large"></div>
+      <div id="compareChart" class="chart-container large" role="img" aria-label="所有策略与中证红利、标普500的归一化净值对比图"></div>
     </div>
     <div class="card">
-      <div class="card-title">回测指标对比</div>
+      <h3 class="card-title">回测指标对比</h3>
       <div id="compareTable"></div>
     </div>
     <div class="card">
-      <div class="card-title">回撤对比</div>
-      <div id="drawdownChart" class="chart-container"></div>
+      <h3 class="card-title">回撤对比</h3>
+      <div id="drawdownChart" class="chart-container" role="img" aria-label="所有策略的历史回撤对比图"></div>
     </div>
-  </div>
+  </section>
 
   <!-- 持仓记录 -->
-  <div class="section" id="section-holdings">
+  <section class="section" id="section-holdings" aria-labelledby="holdings-heading">
     <div class="card">
-      <div class="card-title">持仓调仓记录</div>
+      <h2 class="card-title" id="holdings-heading">持仓调仓记录</h2>
       <div class="card-subtitle">各策略近期持仓权重变化</div>
-      <div class="tabs" id="holdingsTabs"></div>
-      <div id="holdingsTable"></div>
+      <div class="tabs" id="holdingsTabs" role="tablist" aria-label="选择策略查看持仓记录"></div>
+      <div id="holdingsTable" role="tabpanel" tabindex="0"></div>
     </div>
-  </div>
+  </section>
 
   <!-- 关于 -->
-  <div class="section" id="section-about">
+  <section class="section" id="section-about" aria-labelledby="about-heading">
     <div class="card">
-      <div class="card-title">关于本站</div>
+      <h2 class="card-title" id="about-heading">关于本站</h2>
       <div style="line-height:1.8; color:var(--text-secondary); font-size:14px;">
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">志胜投资策略</strong> 是个人投资策略研究展示平台，聚焦A股ETF量化策略。</p>
         <p style="margin-bottom:12px;"><strong style="color:var(--text-primary);">当前策略体系：</strong>在架 <span id="aboutActiveCount">--</span> 个策略 —— 基于价值ETF(512040)与成长ETF(159259)的风格轮动（动量轮动、等权再平衡）、创业板指/中证红利比值轮动（价值成长轮动策略2）、无行业全ETF轮动、多元资产风险平价配置。按「末位淘汰」规则退出展示的策略及原因见总览页「已下架策略」。</p>
@@ -478,12 +551,18 @@ tbody tr:hover { background: var(--bg-hover); }
         <p><strong style="color:var(--text-primary);">技术栈：</strong>Python回测引擎 + ECharts可视化 + GitHub Pages部署</p>
       </div>
     </div>
-  </div>
-</div>
+  </section>
+</main>
 
-<div class="footer">
-  志胜投资策略 ｜ 数据仅供研究参考，不构成投资建议 ｜ Powered by GitHub Pages
-</div>
+<noscript>
+  <div class="container">
+    <p class="note">本站的策略图表依赖 JavaScript 加载。启用 JavaScript 后可查看策略净值、回撤对比、持仓记录与市场温度数据。</p>
+  </div>
+</noscript>
+
+<footer class="footer">
+  <p>志胜投资策略 ｜ 数据仅供研究参考，不构成投资建议 ｜ Powered by GitHub Pages</p>
+</footer>
 
 <script>
 // ============================================================
@@ -578,7 +657,7 @@ function benchmarkSeries(bm, dates) {
 // ============================================================
 async function loadJSON(path) {
   try {
-    const r = await fetch(path);
+    const r = await fetch(path, { cache: 'no-cache' });
     if (!r.ok) return null;
     return await r.json();
   } catch(e) {
@@ -588,24 +667,29 @@ async function loadJSON(path) {
 }
 
 async function loadAllData() {
-  SUMMARY = await loadJSON('data/summary.json');
+  // 并行加载互不依赖的数据，避免逐个请求拉长首屏等待时间。
+  const [summary, registry, strategyResults, benchmarkResults, returnsMatrix, styleLongSample] = await Promise.all([
+    loadJSON('data/summary.json'),
+    loadJSON('data/strategy_registry.json'),
+    Promise.all(Object.keys(STRATEGY_META).map(key => loadJSON(`data/strategies/${key}.json`))),
+    Promise.all(Object.keys(BENCHMARK_META).map(key => loadJSON(`data/benchmarks/${key}.json`))),
+    loadJSON('data/returns_matrix.json'),
+    loadJSON('data/validation/style_index_long_sample.json'),
+  ]);
 
+  SUMMARY = summary;
   // 策略注册表：承载启用/下架状态与下架原因。
   // 加载失败时降级为「全部启用」——宁可多展示，不可让整站因状态文件缺失而空白。
-  REGISTRY = await loadJSON('data/strategy_registry.json');
+  REGISTRY = registry;
   if (!REGISTRY || typeof REGISTRY !== 'object' || !REGISTRY.strategies) {
     console.warn('strategy_registry.json 缺失或格式异常，降级为全部策略启用');
     REGISTRY = { strategies: {}, degraded: true };
   }
 
-  for (const key of Object.keys(STRATEGY_META)) {
-    STRATEGY_DATA[key] = await loadJSON(`data/strategies/${key}.json`);
-  }
-  for (const key of Object.keys(BENCHMARK_META)) {
-    BENCHMARK_DATA[key] = await loadJSON(`data/benchmarks/${key}.json`);
-  }
-  RETURNS_MATRIX = await loadJSON('data/returns_matrix.json');
-  STYLE_LONG_SAMPLE = await loadJSON('data/validation/style_index_long_sample.json');
+  Object.keys(STRATEGY_META).forEach((key, i) => { STRATEGY_DATA[key] = strategyResults[i]; });
+  Object.keys(BENCHMARK_META).forEach((key, i) => { BENCHMARK_DATA[key] = benchmarkResults[i]; });
+  RETURNS_MATRIX = returnsMatrix;
+  STYLE_LONG_SAMPLE = styleLongSample;
 }
 
 // 渲染「等权再平衡」详情页里的长样本验证对比表。
@@ -750,10 +834,14 @@ function renderOverview() {
     : '';
   for (const s of strategies) {
     const meta = STRATEGY_META[s.strategy_type] || {};
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.style.cursor = 'pointer';
-    card.onclick = () => showDetail(s.strategy_type);
+    const card = document.createElement('a');
+    card.className = 'card strategy-card';
+    card.href = `#detail-${s.strategy_type}`;
+    card.setAttribute('aria-label', `查看${s.name}详情`);
+    card.onclick = (event) => {
+      event.preventDefault();
+      showDetail(s.strategy_type);
+    };
 
     const retClass = s.total_return >= 0 ? 'pos' : 'neg';
     const ddClass = s.max_drawdown >= 0 ? 'pos' : 'neg';
@@ -762,7 +850,7 @@ function renderOverview() {
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:start;">
         <div>
-          <div class="card-title">${s.name}</div>
+          <h3 class="card-title">${s.name}</h3>
           <div class="card-subtitle">${meta.desc || ''}</div>
         </div>
         <span class="badge">${s.trading_days}交易日</span>
@@ -793,7 +881,8 @@ function renderOverview() {
           <div class="metric-value">${s.win_rate}%</div>
         </div>
       </div>
-      <div id="mini-chart-${s.strategy_type}" style="width:100%;height:120px;"></div>
+      <div id="mini-chart-${s.strategy_type}" style="width:100%;height:120px;" aria-hidden="true"></div>
+      <span class="strategy-card-link" aria-hidden="true">查看详情 →</span>
     `;
     container.appendChild(card);
   }
@@ -829,7 +918,7 @@ function renderRetired(retired) {
     return `
       <div class="card" style="border-top:3px solid #6b7280;opacity:0.82;">
         <div class="detail-header">
-          <div class="card-title" style="color:#9ca3af;">${r.name}</div>
+          <h3 class="card-title" style="color:#c2c8d0;">${r.name}</h3>
           <span class="badge" style="background:rgba(245,158,11,0.16);color:#f59e0b;">已下架</span>
         </div>
         <div class="card-subtitle">${r.desc}</div>
@@ -844,7 +933,7 @@ function renderRetired(retired) {
 
   box.innerHTML = `
     <div class="card" style="margin-top:16px;">
-      <div class="card-title" style="color:#f59e0b;">已下架策略（${retired.length}）</div>
+      <h3 class="card-title" style="color:#fbbf24;">已下架策略（${retired.length}）</h3>
       <div class="card-subtitle">按「末位淘汰」规则退出展示；净值数据与历史记录完整保留，未参与任何图表与排名</div>
       ${rows}
     </div>`;
@@ -952,12 +1041,12 @@ function renderAllDetails() {
     html += `
   <div class="card" id="detail-combo3" style="border-top:3px solid #d4af37;">
     <div class="detail-header">
-      <div class="card-title" style="color:#d4af37;">同标的池策略合并对比</div>
+      <h3 class="card-title" style="color:#e8c65a;">同标的池策略合并对比</h3>
       <span class="badge gold">同区间 · 同起点 · 可直接比较</span>
     </div>
     <div class="card-subtitle">${combo3Label()} —— ${cnt}共用价值ETF(512040) 与成长ETF(159259)，起点均归一化为 1.00，因此可直接比较绝对净值水平</div>
     <div class="note">当前区间：${combo3Range()} ｜ 上图：${comboN} 条策略净值 + 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：${comboN} 条策略各自回撤区间 ｜ 点击图例可单独显示或隐藏 ｜ 支持底部缩放拖拽</div>
-    <div id="cb-combo3" class="chart-container combo3"></div>
+    <div id="cb-combo3" class="chart-container combo3" role="img" aria-label="${combo3Label()}的净值、基准与回撤合并对比图"></div>
   </div>
   `;
   }
@@ -985,24 +1074,24 @@ function renderAllDetails() {
     const isCombo3 = comboN >= 2 && combo3Keys().includes(stype);
     const afterCard = isCombo3
       ? `<div class="card">
-          <div class="card-title">策略说明</div>
+          <h4 class="card-title">策略说明</h4>
           <div class="card-subtitle">净值、基准对比与回撤曲线见上方「同标的池策略合并对比」图</div>
           <div class="strategy-desc">${meta.full || meta.desc || ''}</div>
         </div>`
       : `<div class="card">
-          <div class="card-title">净值 / 基准对比 / 回撤（三图合一）</div>
+          <h4 class="card-title">净值 / 基准对比 / 回撤（三图合一）</h4>
           <div class="card-subtitle">${m.name} · 上图：策略净值 vs 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：回撤区间｜ 支持底部缩放拖拽</div>
-          <div id="cb-${stype}" class="chart-container combo"></div>
+          <div id="cb-${stype}" class="chart-container combo" role="img" aria-label="${m.name}的净值、基准与回撤对比图"></div>
         </div>
         <div class="card">
-          <div class="card-title">策略说明</div>
+          <h4 class="card-title">策略说明</h4>
           <div class="strategy-desc">${meta.full || meta.desc || ''}</div>
         </div>`;
 
     html += `
     <div class="card" id="detail-${stype}" style="border-top:3px solid ${meta.color};">
       <div class="detail-header">
-        <div class="card-title" style="color:${meta.color};">${m.name}</div>
+        <h3 class="card-title" style="color:${meta.color};">${m.name}</h3>
         <span class="badge gold">${freq}</span>
       </div>
       <div class="card-subtitle">${meta.desc || ''}</div>
@@ -1087,6 +1176,7 @@ function renderDetailCharts(stype) {
 
   const chart = echarts.init(el);
   chart.setOption({
+    aria: { enabled: true, decal: { show: true } },
     tooltip: { trigger: 'axis', axisPointer: { type: 'cross', link: [{ xAxisIndex: 'all' }] } },
     legend: { data: series.map(d => d.name), textStyle: { color: '#8b949e' }, top: 0 },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
@@ -1203,6 +1293,7 @@ function renderComboChart() {
   const chart = echarts.init(el);
   charts.combo3 = chart;
   chart.setOption({
+    aria: { enabled: true, decal: { show: true } },
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'cross', link: [{ xAxisIndex: 'all' }] },
@@ -1264,14 +1355,14 @@ function renderReturnsMatrix() {
   const strats = RETURNS_MATRIX.strategies.filter(s => !isRetired(s.strategy_type));
 
   // 表头
-  let head = '<tr>' +
-    '<th rowspan="2" class="rm-th-strategy">策略</th>' +
-    `<th colspan="${wins.length}" class="rm-th-group-live">近期实盘 · 实际收益<span class="rm-sub">（实际年化）</span></th>` +
-    '<th colspan="2" class="rm-th-group-bt">全样本回测</th>' +
-    '<th rowspan="2" class="rm-th-end">数据截止</th>' +
+  let head = '<caption class="visually-hidden">各策略近期实盘与全样本回测的多窗口收益对比</caption><tr>' +
+    '<th rowspan="2" scope="col" class="rm-th-strategy">策略</th>' +
+    `<th colspan="${wins.length}" scope="colgroup" class="rm-th-group-live">近期实盘 · 实际收益<span class="rm-sub">（实际年化）</span></th>` +
+    '<th colspan="2" scope="colgroup" class="rm-th-group-bt">全样本回测</th>' +
+    '<th rowspan="2" scope="col" class="rm-th-end">数据截止</th>' +
     '</tr><tr>';
-  for (const w of wins) head += `<th class="rm-th-win">${w.name}</th>`;
-  head += '<th class="rm-th-bt">回测收益</th><th class="rm-th-bt">回测年化</th></tr>';
+  for (const w of wins) head += `<th scope="col" class="rm-th-win">${w.name}</th>`;
+  head += '<th scope="col" class="rm-th-bt">回测收益</th><th scope="col" class="rm-th-bt">回测年化</th></tr>';
 
   // 数据行
   let body = '';
@@ -1279,7 +1370,7 @@ function renderReturnsMatrix() {
     const meta = STRATEGY_META[s.strategy_type] || {};
     body += '<tr>';
     const staleMark = s.stale ? ' <span class="rm-stale" title="该策略数据未更新到最新交易日">⚠</span>' : '';
-    body += `<td class="rm-td-strategy" title="${s.name}"><span style="color:${meta.color || '#8b949e'};">●</span> ${s.name}${staleMark}</td>`;
+    body += `<th scope="row" class="rm-td-strategy" title="${s.name}"><span style="color:${meta.color || '#8b949e'};" aria-hidden="true">●</span> ${s.name}${staleMark}</th>`;
 
     for (const w of wins) {
       const wd = s.windows[w.key];
@@ -1402,6 +1493,7 @@ function renderCompare() {
 
   const chart = echarts.init(document.getElementById('compareChart'));
   chart.setOption({
+    aria: { enabled: true, decal: { show: true } },
     tooltip: { trigger: 'axis' },
     legend: {
       data: series.map(s => s.name),

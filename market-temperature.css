@@ -30,6 +30,22 @@
   border: 1px solid rgba(245,158,11,0.32);
 }
 .temp-head-sub { margin-top: 5px; font-size: 12px; color: var(--text-secondary); }
+.temp-stale-notice {
+  margin: 10px 0 0; padding: 9px 14px; border-radius: 8px;
+  font-size: 12px; line-height: 1.5;
+  color: #b45309; background: rgba(245,158,11,0.12);
+  border: 1px solid rgba(245,158,11,0.38);
+}
+.temp-stale-notice[hidden] { display: none; }
+.temp-stale-notice.is-degraded {
+  color: #b91c1c; background: rgba(239,68,68,0.10);
+  border-color: rgba(239,68,68,0.40);
+}
+.temp-badge-demo.is-degraded {
+  color: #b91c1c; background: rgba(239,68,68,0.10);
+  border-color: rgba(239,68,68,0.40);
+}
+.temp-degraded-tag { margin-top: 4px; font-size: 11px; color: #b91c1c; }
 .temp-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .temp-btn {
   padding: 6px 14px; border-radius: 8px; cursor: pointer;

@@ -444,6 +444,30 @@ def task_health(cfg, rep, log, args):
     else:
         rep.fail('health', 'FRESHNESS', 'summary.json 缺 data_range.end')
 
+    # 7b) 市场温度计新鲜度（独立于 summary.json 的人工取数链路）
+    # 背景：data/market_temperature.json 不在日更 CI 内，靠本机 Wind 连接器人工生成；
+    # 只看 summary.json 的 FRESHNESS 会漏检该组件停更，故单独校验 data_as_of。
+    mt = read_json(os.path.join(ROOT, 'data', 'market_temperature.json'), {}) or {}
+    mt_raw = str(mt.get('data_as_of') or mt.get('update_time') or '')
+    mt_m = re.search(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})', mt_raw)
+    if mt_m:
+        mt_end = date(int(mt_m.group(1)), int(mt_m.group(2)), int(mt_m.group(3)))
+        mt_gap = weekday_gap(mt_end, date.today(), cfg.get('market_holidays', []))
+        if mt_gap >= th['stale_fail_weekdays']:
+            rep.fail('health', 'TEMP_FRESHNESS',
+                     f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日未更新'
+                     f'（阈值 {th["stale_fail_weekdays"]}；需本机 Wind 连接器重新取数）')
+        elif mt_gap >= th['stale_warn_weekdays']:
+            rep.warn('health', 'TEMP_FRESHNESS',
+                     f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日'
+                     f'（警告阈值 {th["stale_warn_weekdays"]}；需本机 Wind 连接器重新取数）')
+        else:
+            rep.ok('health', 'TEMP_FRESHNESS',
+                   f'温度计数据日 {mt_end.isoformat()}，滞后 {mt_gap} 个交易日，正常')
+    else:
+        rep.warn('health', 'TEMP_FRESHNESS',
+                 f'温度计缺可解析的数据日期（data_as_of={mt_raw!r}），新鲜度不可判定')
+
     # 8) 上次更新是否有失败环节
     wc = summary.get('update_warnings_count', 0)
     if wc:

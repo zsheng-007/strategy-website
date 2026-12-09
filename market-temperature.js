@@ -6,8 +6,11 @@
 (function () {
   'use strict';
 
-  /* ---------- 精简兜底（fetch 与内联数据都不可用时保底显示） ---------- */
+  /* ---------- 精简兜底（fetch 与内联数据都不可用时保底显示） ----------
+     degraded=true 表示这是离线占位数据，不是真实行情；数值保留仅为不让 SVG 渲染报错，
+     boot() 会覆盖日期/徽标文案并给出醒目降级提示，避免与「取到旧数据文件」混淆。 */
   const FALLBACK = {
+    degraded: true,
     schema: 'market-temperature/v1',
     update_label: 'A股/港股 Wind 接口取数 · 美股转录',
     update_time: '2026/12/03',
@@ -70,6 +73,59 @@
     return Promise.resolve(null);
   }
 
+  /* ---------- 新鲜度估算（前端只做提示，精确交易日口径以巡检脚本为准） ---------- */
+  const STALE_WARN_DAYS = 3;  // 与 maintenance/config.json 的 thresholds.stale_warn_weekdays 对齐
+  const STALE_FAIL_DAYS = 5;
+
+  function parseAsOf(raw) {
+    const m = String(raw || '').match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    d.setHours(0, 0, 0, 0);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  // 仅按周一~周五计数、不含法定休市日，故为「约 N 个交易日」的保守估算。
+  function estimateWeekdayGap(raw) {
+    const start = parseAsOf(raw);
+    if (!start) return null;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    if (start >= today) return 0;
+    let n = 0, d = new Date(start);
+    while (d < today) {
+      d.setDate(d.getDate() + 1);
+      const w = d.getDay();
+      if (w !== 0 && w !== 6) n++;
+    }
+    return n;
+  }
+
+  function renderFreshness(root, asOfRaw, degraded) {
+    let box = $('tempStaleNotice');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'tempStaleNotice';
+      box.className = 'temp-stale-notice';
+      box.hidden = true;
+      const head = root.querySelector('.temp-head');
+      if (head && head.parentNode) head.parentNode.insertBefore(box, head.nextSibling);
+      else root.appendChild(box);
+    }
+    if (degraded) {
+      box.textContent = '数据文件加载失败，当前为离线降级占位数值，所有温度与说明均不代表最新数据，请勿据此判断市场位置。';
+      box.classList.add('is-degraded');
+      box.hidden = false;
+      return;
+    }
+    const gap = estimateWeekdayGap(asOfRaw);
+    if (gap === null || gap < STALE_WARN_DAYS) { box.hidden = true; return; }
+    const day = parseAsOf(asOfRaw);
+    const hint = gap >= STALE_FAIL_DAYS ? '数据已明显滞后' : '数据可能滞后';
+    box.textContent = `${hint}约 ${gap} 个交易日（数据日 ${day ? day.toLocaleDateString('zh-CN') : asOfRaw}），请核实后再使用；精确口径见站点巡检报告。`;
+    box.classList.remove('is-degraded');
+    box.hidden = false;
+  }
+
   /* ---------- 温度计 SVG ---------- */
   function thermoSvg(m) {
     const uid = 'mt-' + m.id;
@@ -118,10 +174,13 @@
     const dCls = d > 0 ? 'up' : (d < 0 ? 'down' : 'flat');
     const dTxt = (d > 0 ? '+' : '') + d.toFixed(2) + '°';
     const style = `--temp-color:${m.color};--temp-bar:${m.bar};--temp-from:${m.top_from};--temp-to:${m.top_to}`;
+    const degradedTag = (DATA && DATA.degraded)
+      ? '<div class="temp-degraded-tag">降级占位 · 非最新数据</div>' : '';
     return `<div class="temp-card" data-idx="${i}" style="${style}" role="button" tabindex="0"
                  aria-expanded="false" aria-label="${esc(m.name)} ${m.value.toFixed(2)} 度，点击展开十年温度走势">
     <div class="temp-left">
       <div class="temp-title">${esc(m.name)}</div>
+      ${degradedTag}
       <div class="temp-tag">${esc(m.universe_label)}</div>
       <div class="temp-value"><span class="temp-num">0.00</span><span class="temp-unit">℃</span></div>
       <div class="temp-delta">较上一采样点 <b class="${dCls}">${dTxt}</b></div>
@@ -336,15 +395,27 @@
     if (!root) return;
     pickData().then(d => {
       DATA = (d && d.markets && d.markets.length) ? d : FALLBACK;
+      const degraded = !!(DATA && DATA.degraded);
+      const asOf = DATA.data_as_of || DATA.update_time || '';
+
       const upd = $('tempUpdateTime');
-      if (upd) upd.textContent = (DATA.update_label || '收盘转录') + ' · ' + (DATA.data_as_of || DATA.update_time || '--') + ' · Wind';
+      if (upd) upd.textContent = degraded
+        ? '离线降级 · 数据文件未加载'
+        : (DATA.update_label || '收盘转录') + ' · ' + (asOf || '--') + ' · Wind';
       const badge = $('tempBadge');
-      if (badge) badge.textContent = (DATA.update_time || '--') + ' Wind 接口取数';
+      if (badge) {
+        badge.textContent = degraded ? '数据未加载 · 离线降级' : (DATA.update_time || '--') + ' Wind 接口取数';
+        badge.classList.toggle('is-degraded', degraded);
+      }
+      renderFreshness(root, asOf, degraded);
+
       $('tempGrid').innerHTML = DATA.markets.map(cardHtml).join('');
       renderLegend(DATA.method || {});
       renderMethod(DATA.method || {});
       const dis = $('tempDisclaimer');
-      if (dis) dis.textContent = '⚠️ ' + (DATA.disclaimer || '') + ' ' + (DATA.data_note || '');
+      if (dis) dis.textContent = degraded
+        ? '注意：当前为离线降级占位内容，所有数值与口径说明均不代表最新数据。'
+        : '⚠️ ' + (DATA.disclaimer || '') + ' ' + (DATA.data_note || '');
       attach();
       animateAll();
     });
