@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-09 04:05:33+0000",
-  "overall": "WARN",
+  "updated_at": "2026-12-10 08:15:34+0000",
+  "overall": "FAIL",
   "last_run": {
     "source": "ci",
     "tasks": [
@@ -11,11 +11,11 @@
       "security",
       "cert"
     ],
-    "duration_s": 5.2,
+    "duration_s": 3.7,
     "counts": {
-      "OK": 31,
+      "OK": 30,
       "WARN": 3,
-      "FAIL": 0,
+      "FAIL": 1,
       "SKIP": 1
     },
     "python": "3.12.16"
@@ -30,18 +30,21 @@
       ]
     },
     "health": {
-      "status": "OK",
-      "checks": 15,
-      "failed": [],
-      "warned": []
+      "status": "FAIL",
+      "checks": 16,
+      "failed": [
+        "TEMP_FRESHNESS: 温度计数据日 2026-12-03，已过 5 个交易日未更新（阈值 5；需本机 Wind 连接器重新取数）"
+      ],
+      "warned": [
+        "UPDATE_WARNINGS: 上次日更 3 个环节未成功: ['无行业轮动', '多元配置', '红利低波+纳指等权']"
+      ]
     },
     "deps": {
       "status": "WARN",
-      "checks": 6,
+      "checks": 5,
       "failed": [],
       "warned": [
-        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0",
-        "CDN_SRI: ECharts 外链未加 integrity（SRI），CDN 被篡改时无法拦截"
+        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0"
       ]
     },
     "security": {
@@ -58,14 +61,6 @@
     }
   },
   "history": [
-    {
-      "at": "2026-12-01 11:16:37+0800",
-      "overall": "FAIL",
-      "source": "local",
-      "statuses": {
-        "health": "FAIL"
-      }
-    },
     {
       "at": "2026-12-01 11:16:58+0800",
       "overall": "FAIL",
@@ -246,6 +241,18 @@
       "statuses": {
         "config": "WARN",
         "health": "OK",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-10 08:15:34+0000",
+      "overall": "FAIL",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "FAIL",
         "deps": "WARN",
         "security": "OK",
         "cert": "OK"
