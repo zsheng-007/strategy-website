@@ -1,72 +1,37 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-13 07:57:36+0000",
-  "overall": "FAIL",
+  "updated_at": "2026-12-14 08:18:36+0000",
+  "overall": "OK",
   "last_run": {
     "source": "ci",
     "tasks": [
-      "config",
-      "health",
-      "deps",
-      "security",
-      "cert"
+      "backup",
+      "cleanup"
     ],
-    "duration_s": 3.4,
+    "duration_s": 0.1,
     "counts": {
-      "OK": 31,
-      "WARN": 2,
-      "FAIL": 1,
-      "SKIP": 1
+      "OK": 5,
+      "WARN": 0,
+      "FAIL": 0,
+      "SKIP": 0
     },
     "python": "3.12.16"
   },
   "tasks": {
-    "config": {
-      "status": "WARN",
-      "checks": 7,
-      "failed": [],
-      "warned": [
-        "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
-      ]
-    },
-    "health": {
-      "status": "FAIL",
-      "checks": 16,
-      "failed": [
-        "TEMP_FRESHNESS: 温度计数据日 2026-12-03，已过 6 个交易日未更新（阈值 5；需本机 Wind 连接器重新取数）"
-      ],
-      "warned": []
-    },
-    "deps": {
-      "status": "WARN",
-      "checks": 5,
-      "failed": [],
-      "warned": [
-        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0"
-      ]
-    },
-    "security": {
-      "status": "OK",
-      "checks": 5,
-      "failed": [],
-      "warned": []
-    },
-    "cert": {
+    "backup": {
       "status": "OK",
       "checks": 2,
+      "failed": [],
+      "warned": []
+    },
+    "cleanup": {
+      "status": "OK",
+      "checks": 3,
       "failed": [],
       "warned": []
     }
   },
   "history": [
-    {
-      "at": "2026-12-01 11:17:34+0800",
-      "overall": "WARN",
-      "source": "local",
-      "statuses": {
-        "security": "WARN"
-      }
-    },
     {
       "at": "2026-12-01 11:17:44+0800",
       "overall": "WARN",
@@ -267,9 +232,24 @@
         "security": "OK",
         "cert": "OK"
       }
+    },
+    {
+      "at": "2026-12-14 08:18:36+0000",
+      "overall": "OK",
+      "source": "ci",
+      "statuses": {
+        "backup": "OK",
+        "cleanup": "OK"
+      }
     }
   ],
   "backups": [
+    {
+      "name": "data-20261214-081836.tar.gz",
+      "bytes": 121226,
+      "sha256": "442d8ced48ebd548c48b5b34dd220f1332c8d7d7ad335ef911b93b212bcffe96",
+      "at": "2026-12-14T08:18:36"
+    },
     {
       "name": "data-20261207-004106.tar.gz",
       "bytes": 120930,
