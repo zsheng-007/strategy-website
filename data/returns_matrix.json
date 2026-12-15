@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-12-11 01:19:07",
+  "update_time": "2026-12-15 04:49:56",
   "windows": [
     {
       "key": "d1",
@@ -31,55 +31,55 @@
       "strategy_type": "momentum",
       "name": "动量轮动",
       "data_start": "2025-08-28",
-      "data_end": "2026-12-10",
+      "data_end": "2026-12-14",
       "backtest": {
-        "total_return": 6.31,
-        "annual_return": 5.1,
+        "total_return": 3.45,
+        "annual_return": 2.78,
         "start_date": "2025-08-28",
-        "end_date": "2026-12-10",
-        "trading_days": 310,
+        "end_date": "2026-12-14",
+        "trading_days": 312,
         "max_drawdown": -43.48,
-        "sharpe": 0.258
+        "sharpe": 0.192
       },
       "windows": {
         "d1": {
-          "total_return": 1.14,
+          "total_return": -0.43,
           "annual_return": null,
           "trading_days": 1,
-          "start_date": "2026-12-09",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-11",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "w1": {
-          "total_return": 3.87,
+          "total_return": -0.32,
           "annual_return": null,
           "trading_days": 5,
-          "start_date": "2026-12-03",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-07",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "m1": {
-          "total_return": 3.0,
-          "annual_return": 42.64,
+          "total_return": 1.0,
+          "annual_return": 12.63,
           "trading_days": 21,
-          "start_date": "2026-11-11",
-          "end_date": "2026-12-10",
+          "start_date": "2026-11-13",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "q1": {
-          "total_return": -14.27,
-          "annual_return": -45.99,
+          "total_return": -21.4,
+          "annual_return": -61.83,
           "trading_days": 63,
-          "start_date": "2026-09-04",
-          "end_date": "2026-12-10",
+          "start_date": "2026-09-08",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y1": {
-          "total_return": 11.1,
-          "annual_return": 11.1,
+          "total_return": 7.05,
+          "annual_return": 7.05,
           "trading_days": 252,
-          "start_date": "2025-11-26",
-          "end_date": "2026-12-10",
+          "start_date": "2025-11-28",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y3": {
@@ -98,55 +98,55 @@
       "strategy_type": "equal_weight",
       "name": "等权再平衡",
       "data_start": "2025-08-28",
-      "data_end": "2026-12-10",
+      "data_end": "2026-12-14",
       "backtest": {
-        "total_return": 6.36,
-        "annual_return": 5.14,
+        "total_return": 6.26,
+        "annual_return": 5.03,
         "start_date": "2025-08-28",
-        "end_date": "2026-12-10",
-        "trading_days": 310,
+        "end_date": "2026-12-14",
+        "trading_days": 312,
         "max_drawdown": -32.53,
-        "sharpe": 0.246
+        "sharpe": 0.241
       },
       "windows": {
         "d1": {
-          "total_return": 0.69,
+          "total_return": 0.43,
           "annual_return": null,
           "trading_days": 1,
-          "start_date": "2026-12-09",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-11",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "w1": {
-          "total_return": -2.5,
+          "total_return": 1.56,
           "annual_return": null,
           "trading_days": 5,
-          "start_date": "2026-12-03",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-07",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "m1": {
-          "total_return": -2.53,
-          "annual_return": -26.47,
+          "total_return": 1.08,
+          "annual_return": 13.82,
           "trading_days": 21,
-          "start_date": "2026-11-11",
-          "end_date": "2026-12-10",
+          "start_date": "2026-11-13",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "q1": {
-          "total_return": -15.45,
-          "annual_return": -48.9,
+          "total_return": -17.18,
+          "annual_return": -52.95,
           "trading_days": 63,
-          "start_date": "2026-09-04",
-          "end_date": "2026-12-10",
+          "start_date": "2026-09-08",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y1": {
-          "total_return": 9.09,
-          "annual_return": 9.09,
+          "total_return": 7.93,
+          "annual_return": 7.93,
           "trading_days": 252,
-          "start_date": "2025-11-26",
-          "end_date": "2026-12-10",
+          "start_date": "2025-11-28",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y3": {
@@ -165,55 +165,55 @@
       "strategy_type": "relative_strength",
       "name": "相对强弱动态配比",
       "data_start": "2025-08-28",
-      "data_end": "2026-12-10",
+      "data_end": "2026-12-14",
       "backtest": {
-        "total_return": 1.74,
-        "annual_return": 1.41,
+        "total_return": -0.1,
+        "annual_return": -0.08,
         "start_date": "2025-08-28",
-        "end_date": "2026-12-10",
-        "trading_days": 310,
+        "end_date": "2026-12-14",
+        "trading_days": 312,
         "max_drawdown": -42.56,
-        "sharpe": 0.131
+        "sharpe": 0.082
       },
       "windows": {
         "d1": {
-          "total_return": 1.0,
+          "total_return": -0.13,
           "annual_return": null,
           "trading_days": 1,
-          "start_date": "2026-12-09",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-11",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "w1": {
-          "total_return": 0.97,
+          "total_return": 0.34,
           "annual_return": null,
           "trading_days": 5,
-          "start_date": "2026-12-03",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-07",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "m1": {
-          "total_return": 0.8,
-          "annual_return": 10.07,
+          "total_return": 1.09,
+          "annual_return": 13.93,
           "trading_days": 21,
-          "start_date": "2026-11-11",
-          "end_date": "2026-12-10",
+          "start_date": "2026-11-13",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "q1": {
-          "total_return": -19.33,
-          "annual_return": -57.65,
+          "total_return": -24.34,
+          "annual_return": -67.23,
           "trading_days": 63,
-          "start_date": "2026-09-04",
-          "end_date": "2026-12-10",
+          "start_date": "2026-09-08",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y1": {
-          "total_return": 3.17,
-          "annual_return": 3.17,
+          "total_return": 0.33,
+          "annual_return": 0.33,
           "trading_days": 252,
-          "start_date": "2025-11-26",
-          "end_date": "2026-12-10",
+          "start_date": "2025-11-28",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y3": {
@@ -232,55 +232,55 @@
       "strategy_type": "no_industry",
       "name": "无行业ETF轮动(小白兔)",
       "data_start": "2025-02-27",
-      "data_end": "2026-12-10",
+      "data_end": "2026-12-14",
       "backtest": {
-        "total_return": 110.58,
-        "annual_return": 53.94,
+        "total_return": 109.74,
+        "annual_return": 53.29,
         "start_date": "2025-02-27",
-        "end_date": "2026-12-10",
-        "trading_days": 435,
-        "max_drawdown": -33.8,
-        "sharpe": 1.518
+        "end_date": "2026-12-14",
+        "trading_days": 437,
+        "max_drawdown": -33.29,
+        "sharpe": 1.512
       },
       "windows": {
         "d1": {
-          "total_return": 0.0,
+          "total_return": -0.5,
           "annual_return": null,
           "trading_days": 1,
-          "start_date": "2026-12-09",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-11",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "w1": {
-          "total_return": -1.36,
+          "total_return": -0.9,
           "annual_return": null,
           "trading_days": 5,
-          "start_date": "2026-12-03",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-07",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "m1": {
-          "total_return": -3.97,
-          "annual_return": -38.51,
+          "total_return": -4.78,
+          "annual_return": -44.42,
           "trading_days": 21,
-          "start_date": "2026-11-11",
-          "end_date": "2026-12-10",
+          "start_date": "2026-11-13",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "q1": {
-          "total_return": -11.99,
-          "annual_return": -39.99,
+          "total_return": -11.77,
+          "annual_return": -39.41,
           "trading_days": 63,
-          "start_date": "2026-09-04",
-          "end_date": "2026-12-10",
+          "start_date": "2026-09-08",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y1": {
-          "total_return": 84.27,
-          "annual_return": 84.27,
+          "total_return": 83.9,
+          "annual_return": 83.9,
           "trading_days": 252,
-          "start_date": "2025-11-26",
-          "end_date": "2026-12-10",
+          "start_date": "2025-11-28",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y3": {
@@ -299,63 +299,63 @@
       "strategy_type": "dividend_nasdaq_equal",
       "name": "红利低波+纳指等权(半年再平衡)",
       "data_start": "2019-01-18",
-      "data_end": "2026-12-10",
+      "data_end": "2026-12-14",
       "backtest": {
-        "total_return": 247.86,
-        "annual_return": 17.87,
+        "total_return": 247.68,
+        "annual_return": 17.84,
         "start_date": "2019-01-18",
-        "end_date": "2026-12-10",
-        "trading_days": 1911,
+        "end_date": "2026-12-14",
+        "trading_days": 1913,
         "max_drawdown": -19.7,
-        "sharpe": 0.976
+        "sharpe": 0.974
       },
       "windows": {
         "d1": {
-          "total_return": 0.29,
+          "total_return": 1.06,
           "annual_return": null,
           "trading_days": 1,
-          "start_date": "2026-12-09",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-11",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "w1": {
-          "total_return": -1.1,
+          "total_return": -0.42,
           "annual_return": null,
           "trading_days": 5,
-          "start_date": "2026-12-03",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-07",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "m1": {
-          "total_return": -1.97,
-          "annual_return": -21.27,
+          "total_return": -2.6,
+          "annual_return": -27.09,
           "trading_days": 21,
-          "start_date": "2026-11-11",
-          "end_date": "2026-12-10",
+          "start_date": "2026-11-13",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "q1": {
-          "total_return": -0.75,
-          "annual_return": -2.98,
+          "total_return": -1.03,
+          "annual_return": -4.08,
           "trading_days": 63,
-          "start_date": "2026-09-04",
-          "end_date": "2026-12-10",
+          "start_date": "2026-09-08",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y1": {
-          "total_return": 7.84,
-          "annual_return": 7.84,
+          "total_return": 7.26,
+          "annual_return": 7.26,
           "trading_days": 252,
-          "start_date": "2025-11-26",
-          "end_date": "2026-12-10",
+          "start_date": "2025-11-28",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y3": {
-          "total_return": 67.15,
-          "annual_return": 18.68,
+          "total_return": 65.9,
+          "annual_return": 18.38,
           "trading_days": 756,
-          "start_date": "2023-10-30",
-          "end_date": "2026-12-10",
+          "start_date": "2023-11-01",
+          "end_date": "2026-12-14",
           "sufficient": true
         }
       },
@@ -366,63 +366,63 @@
       "strategy_type": "multi_asset",
       "name": "多元配置(风险平价)",
       "data_start": "2016-10-31",
-      "data_end": "2026-12-10",
+      "data_end": "2026-12-14",
       "backtest": {
-        "total_return": 160.03,
-        "annual_return": 10.3,
+        "total_return": 160.53,
+        "annual_return": 10.31,
         "start_date": "2016-10-31",
-        "end_date": "2026-12-10",
-        "trading_days": 2457,
+        "end_date": "2026-12-14",
+        "trading_days": 2459,
         "max_drawdown": -24.39,
-        "sharpe": 0.633
+        "sharpe": 0.634
       },
       "windows": {
         "d1": {
-          "total_return": 0.74,
+          "total_return": 0.42,
           "annual_return": null,
           "trading_days": 1,
-          "start_date": "2026-12-09",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-11",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "w1": {
-          "total_return": 3.73,
+          "total_return": 1.18,
           "annual_return": null,
           "trading_days": 5,
-          "start_date": "2026-12-03",
-          "end_date": "2026-12-10",
+          "start_date": "2026-12-07",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "m1": {
-          "total_return": 0.6,
-          "annual_return": 7.44,
+          "total_return": 1.18,
+          "annual_return": 15.18,
           "trading_days": 21,
-          "start_date": "2026-11-11",
-          "end_date": "2026-12-10",
+          "start_date": "2026-11-13",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "q1": {
-          "total_return": -7.56,
-          "annual_return": -26.97,
+          "total_return": -7.02,
+          "annual_return": -25.26,
           "trading_days": 63,
-          "start_date": "2026-09-04",
-          "end_date": "2026-12-10",
+          "start_date": "2026-09-08",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y1": {
-          "total_return": 0.2,
-          "annual_return": 0.2,
+          "total_return": 0.18,
+          "annual_return": 0.18,
           "trading_days": 252,
-          "start_date": "2025-11-26",
-          "end_date": "2026-12-10",
+          "start_date": "2025-11-28",
+          "end_date": "2026-12-14",
           "sufficient": true
         },
         "y3": {
-          "total_return": 57.29,
-          "annual_return": 16.3,
+          "total_return": 57.24,
+          "annual_return": 16.28,
           "trading_days": 756,
-          "start_date": "2023-10-30",
-          "end_date": "2026-12-10",
+          "start_date": "2023-11-01",
+          "end_date": "2026-12-14",
           "sufficient": true
         }
       },
@@ -493,10 +493,10 @@
           "sufficient": true
         }
       },
-      "stale_days": 13,
+      "stale_days": 17,
       "stale": true
     }
   ],
-  "latest_data_date": "2026-12-10",
+  "latest_data_date": "2026-12-14",
   "latest_data_date_note": "全站最新净值日；各策略实际截止日见每行「数据截止」列"
 }
