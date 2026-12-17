@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-17 00:54:27+0000",
-  "overall": "FAIL",
+  "updated_at": "2026-12-17 22:46:22+0000",
+  "overall": "WARN",
   "last_run": {
     "source": "ci",
     "tasks": [
@@ -11,11 +11,11 @@
       "security",
       "cert"
     ],
-    "duration_s": 2.3,
+    "duration_s": 2.9,
     "counts": {
-      "OK": 31,
+      "OK": 32,
       "WARN": 2,
-      "FAIL": 1,
+      "FAIL": 0,
       "SKIP": 1
     },
     "python": "3.12.16"
@@ -30,11 +30,9 @@
       ]
     },
     "health": {
-      "status": "FAIL",
+      "status": "OK",
       "checks": 16,
-      "failed": [
-        "TEMP_FRESHNESS: 温度计数据日 2026-12-03，已过 10 个交易日未更新（阈值 5；需本机 Wind 连接器重新取数）"
-      ],
+      "failed": [],
       "warned": []
     },
     "deps": {
@@ -59,18 +57,6 @@
     }
   },
   "history": [
-    {
-      "at": "2026-12-01 11:19:54+0800",
-      "overall": "WARN",
-      "source": "local",
-      "statuses": {
-        "config": "WARN",
-        "health": "WARN",
-        "deps": "WARN",
-        "security": "OK",
-        "cert": "OK"
-      }
-    },
     {
       "at": "2026-12-01 11:24:15+0800",
       "overall": "WARN",
@@ -276,6 +262,18 @@
       "statuses": {
         "config": "WARN",
         "health": "FAIL",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-17 22:46:22+0000",
+      "overall": "WARN",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "OK",
         "deps": "WARN",
         "security": "OK",
         "cert": "OK"
