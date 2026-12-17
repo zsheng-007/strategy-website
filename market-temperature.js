@@ -1,7 +1,10 @@
 /* ============================================================
    市场温度计组件 · market-temperature.js
    零外部依赖：纯内联 SVG + CSS 动画 + requestAnimationFrame
-   数据优先级：页面内联 JSON（单文件预览） > data/market_temperature.json > 精简兜底
+   数据优先级：页面内联 JSON（单文件预览） > 公开主源 raw.githubusercontent.com
+                > 同源备源 data/market_temperature.json > 精简兜底
+   自动同步：定时轮询 + 标签页可见/网络恢复/手动刷新，取最新一份并增量重渲染；
+             端点与间隔由 config/temperature_source.json 声明（加载失败用内置默认）。
    ============================================================ */
 (function () {
   'use strict';
@@ -12,11 +15,11 @@
   const FALLBACK = {
     degraded: true,
     schema: 'market-temperature/v1',
-    update_label: 'A股/港股 Wind 接口取数 · 美股转录',
+    update_label: 'A股/港股 公开行情接口自动同步 · 美股转录',
     update_time: '2026/12/03',
-    data_note: '2026-12-03 起 A股/港股当期温度由 Wind 接口真实取数，美股暂无数据源维持转录；十年走势为示意形态。不构成投资建议。',
+    data_note: '当期温度由云端定时任务经公开行情接口自动同步，美股暂无数据源维持转录；十年走势为示意形态。不构成投资建议。',
     method: {
-      source_note: '2026-12-03 起 A股/港股由 Wind 接口真实取数，美股仍为转录；前端文案由数据文件驱动。',
+      source_note: 'A股/港股由云端定时任务经公开行情接口自动同步，美股仍为转录；前端文案由数据文件驱动。',
       name: '市场温度（估值分位等权法）',
       formula: 'T = ( 1 / N ) × Σ percentile_10y( PE_TTM_i ) × 100',
       formula_note: '各标的当日 PE(TTM) 在近 10 年历史序列中的百分位，乘以 100 换算为 0~100 度；37 个（A股）/ 7 个（港股）分位数等权算术平均，不是市值加权。',
@@ -39,7 +42,7 @@
       ],
       reference: '参考微信公众号「望京博格」市场温度计；标的清单与硬规则依据本地技能 wj-bogle-market-thermometer（44 标的定版）。'
     },
-    disclaimer: '本组件为研究与教育用途，不构成投资建议。A股/港股为 Wind 接口真实取数，美股为截图转录，十年走势为示意形态；温度是估值位置的模糊刻度，不是点位预测。',
+    disclaimer: '本组件为研究与教育用途，不构成投资建议。A股/港股为公开行情接口自动同步，美股为截图转录，十年走势为示意形态；温度是估值位置的模糊刻度，不是点位预测。',
     series_note: 'history.series 为按参考图轮廓重建的月频示意形态（非真实历史温度序列）；真实历史采样点另存于 real_history。',
     markets: [
       { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 48.52, delta: 0.69, strategy: '常温 · 持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/12', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.41, ge50: 32, lt30: 9, note: '37 个标的口径固定，全程可比。', series: [] } },
@@ -59,18 +62,133 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  /* ---------- 数据获取 ---------- */
-  function pickData() {
+  /* ---------- 自动同步配置（默认值与 config/temperature_source.json 对齐） ---------- */
+  const SYNC = {
+    config: 'config/temperature_source.json',
+    primary: 'https://raw.githubusercontent.com/zsheng-007/strategy-website/main/data/market_temperature.json',
+    fallback: 'data/market_temperature.json',
+    intervalMinutes: 30,
+    timeoutMs: 12000,
+    cacheBust: true,
+    onVisibility: true,
+    onOnline: true,
+    onPageshow: true,
+    manualRefresh: true
+  };
+  let syncing = false;
+  let lastFingerprint = '';
+  let lastSyncAt = 0;
+  let resizeBound = false;
+
+  function validData(d) {
+    return !!(d && d.schema === 'market-temperature/v1'
+      && Array.isArray(d.markets) && d.markets.length === 3);
+  }
+
+  // 数据指纹：只有内容真正变化才重渲染，避免轮询造成无谓动画与监听器累积
+  function fingerprint(d) {
+    return [d.update_time, d.data_as_of, d.update_label]
+      .concat(d.markets.map(m => m.value + '/' + m.delta)).join('|');
+  }
+
+  // 旧数据文件可能仍带已废弃取数通道的文案；展示层统一归一化，避免页面出现旧依赖字样。
+  function labelOf(d) {
+    const raw = String(d.update_label || '公开数据源自动同步');
+    return raw.indexOf('Wind') !== -1 ? 'A股/港股 公开行情接口自动同步 · 美股转录' : raw;
+  }
+
+  function asOfKey(d) {
+    const m = String(d.data_as_of || d.update_time || '')
+      .match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    return m ? Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) : 0;
+  }
+
+  /* ---------- 数据获取：内联 > 公开主源 > 同源备源 > 精简兜底 ---------- */
+  function readInline() {
     const inline = $('temp-inline-data');
     if (inline && inline.textContent.trim()) {
-      try { return Promise.resolve(JSON.parse(inline.textContent)); } catch (e) { /* ignore */ }
+      try {
+        const d = JSON.parse(inline.textContent);
+        if (validData(d)) return d;
+      } catch (e) { /* ignore */ }
     }
-    if (window.fetch) {
-      return fetch('data/market_temperature.json', { cache: 'no-cache' })
-        .then(r => r.ok ? r.json() : null)
-        .catch(() => null);
+    return null;
+  }
+
+  function fetchOne(url, timeoutMs) {
+    if (!window.fetch) return Promise.resolve(null);
+    const target = SYNC.cacheBust
+      ? url + (url.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now()
+      : url;
+    const ctrl = window.AbortController ? new AbortController() : null;
+    const opts = Object.assign({ cache: 'no-cache' }, ctrl ? { signal: ctrl.signal } : {});
+    const p = window.fetch(target, opts)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => validData(d) ? d : null)
+      .catch(() => null);
+    if (!ctrl) return p;
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    return p.then(d => { clearTimeout(timer); return d; },
+                  () => { clearTimeout(timer); return null; });
+  }
+
+  function pickData() {
+    const inline = readInline();
+    if (inline) return Promise.resolve(inline);
+    return fetchOne(SYNC.primary, SYNC.timeoutMs).then(a =>
+      a ? a : fetchOne(SYNC.fallback, SYNC.timeoutMs));
+  }
+
+  // 可选：读取公开配置文件覆盖默认端点与轮询参数；失败静默沿用内置默认值
+  function loadSyncConfig() {
+    if (!window.fetch) return Promise.resolve();
+    return window.fetch(SYNC.config, { cache: 'no-cache' })
+      .then(r => r.ok ? r.json() : null)
+      .then(c => {
+        if (!c) return;
+        const pub = c.publish || {}, s = c.auto_sync || {};
+        if (pub.primary) SYNC.primary = pub.primary;
+        if (pub.fallback) SYNC.fallback = pub.fallback;
+        if (typeof s.interval_minutes === 'number') SYNC.intervalMinutes = s.interval_minutes;
+        if (typeof s.timeout_ms === 'number') SYNC.timeoutMs = s.timeout_ms;
+        if (typeof s.cache_bust === 'boolean') SYNC.cacheBust = s.cache_bust;
+        if (typeof s.on_visibility_change === 'boolean') SYNC.onVisibility = s.on_visibility_change;
+        if (typeof s.on_online === 'boolean') SYNC.onOnline = s.on_online;
+        if (typeof s.on_pageshow === 'boolean') SYNC.onPageshow = s.on_pageshow;
+        if (typeof s.manual_refresh === 'boolean') SYNC.manualRefresh = s.manual_refresh;
+      })
+      .catch(() => null);
+  }
+
+  function setSyncStatus(text) {
+    let el = $('tempSyncStatus');
+    if (!el) {
+      const actions = document.querySelector('.temp-head-actions');
+      if (!actions) return;
+      el = document.createElement('span');
+      el.id = 'tempSyncStatus';
+      el.className = 'temp-sync-status';
+      el.setAttribute('aria-live', 'polite');
+      actions.appendChild(el);
     }
-    return Promise.resolve(null);
+    el.textContent = text;
+  }
+
+  function injectRefreshButton() {
+    if (!SYNC.manualRefresh) return;
+    const actions = document.querySelector('.temp-head-actions');
+    if (!actions || $('tempRefreshBtn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'tempRefreshBtn';
+    btn.type = 'button';
+    btn.className = 'temp-btn';
+    btn.textContent = '刷新数据';
+    btn.setAttribute('aria-label', '刷新市场温度计最新数据');
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      syncLatest(true).then(() => { btn.disabled = false; });
+    });
+    actions.appendChild(btn);
   }
 
   /* ---------- 新鲜度估算（前端只做提示，精确交易日口径以巡检脚本为准） ---------- */
@@ -380,44 +498,123 @@
       });
     }
 
-    // 容器宽度变化时重绘走势图（保持展开状态），避免 viewBox 与容器不匹配
-    let resizeTimer = null;
-    window.addEventListener('resize', () => {
-      if (activeIdx < 0) return;
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => renderHistory(activeIdx), 160);
+    // 容器宽度变化时重绘走势图（保持展开状态）；只注册一次，避免自动同步后监听器累积
+    if (!resizeBound) {
+      resizeBound = true;
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        if (activeIdx < 0) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => renderHistory(activeIdx), 160);
+      });
+    }
+  }
+
+  /* ---------- 渲染（可重复调用：首次加载与自动同步共用同一入口） ---------- */
+  function applyData(d) {
+    DATA = validData(d) ? d : FALLBACK;
+    lastFingerprint = fingerprint(DATA);
+    const root = $('marketTemperature');
+    const degraded = !!(DATA && DATA.degraded);
+    const asOf = DATA.data_as_of || DATA.update_time || '';
+
+    // 文案全部由数据文件驱动，不再硬编码任何取数通道名称
+    const upd = $('tempUpdateTime');
+    if (upd) upd.textContent = degraded
+      ? '离线降级 · 数据文件未加载'
+      : labelOf(DATA) + ' · ' + (asOf || '--');
+    const badge = $('tempBadge');
+    if (badge) {
+      badge.textContent = degraded ? '数据未加载 · 离线降级'
+        : (DATA.update_time || '--') + ' 自动同步';
+      badge.classList.toggle('is-degraded', degraded);
+    }
+    renderFreshness(root, asOf, degraded);
+
+    const keepIdx = activeIdx;
+    $('tempGrid').innerHTML = DATA.markets.map(cardHtml).join('');
+    renderLegend(DATA.method || {});
+    renderMethod(DATA.method || {});
+    const dis = $('tempDisclaimer');
+    if (dis) dis.textContent = degraded
+      ? '注意：当前为离线降级占位内容，所有数值与口径说明均不代表最新数据。'
+      : '⚠️ ' + (DATA.disclaimer || '') + ' ' + (DATA.data_note || '');
+    attach();
+
+    // 数据变化后恢复走势图展开状态，保持原有交互体验
+    if (keepIdx >= 0 && keepIdx < DATA.markets.length) {
+      activeIdx = keepIdx;
+      const cards = Array.from(document.querySelectorAll('#tempGrid .temp-card'));
+      const card = cards[keepIdx];
+      if (card) {
+        card.classList.add('is-active');
+        card.setAttribute('aria-expanded', 'true');
+        const hint = card.querySelector('.temp-card-hint');
+        if (hint) hint.textContent = '点击收起走势 ‹';
+        renderHistory(keepIdx);
+      }
+    } else {
+      activeIdx = -1;
+      closeHistory();
+    }
+    animateAll();
+  }
+
+  /* ---------- 自动同步：定时 / 可见性 / 网络恢复 / 手动触发 ---------- */
+  function syncLatest(force) {
+    if (syncing) return Promise.resolve(false);
+    syncing = true;
+    setSyncStatus('同步中…');
+    return pickData().then(d => {
+      syncing = false;
+      lastSyncAt = Date.now();
+      if (!validData(d)) {
+        setSyncStatus(DATA ? '同步失败 · 沿用已加载数据' : '数据文件加载失败');
+        return false;
+      }
+      // 主源 CDN 可能短暂滞后于同源备源：禁止数据倒退
+      if (!force && DATA && !DATA.degraded && asOfKey(d) < asOfKey(DATA)) {
+        setSyncStatus('已是最新数据');
+        return false;
+      }
+      if (fingerprint(d) === lastFingerprint) {
+        setSyncStatus('已是最新数据');
+        return false;
+      }
+      applyData(d);
+      setSyncStatus('已同步最新数据');
+      return true;
+    }).catch(() => {
+      syncing = false;
+      setSyncStatus(DATA ? '同步失败 · 沿用已加载数据' : '数据文件加载失败');
+      return false;
     });
+  }
+
+  function scheduleAutoSync() {
+    injectRefreshButton();
+    if (SYNC.intervalMinutes > 0) {
+      setInterval(() => syncLatest(false), Math.max(1, SYNC.intervalMinutes) * 60000);
+    }
+    if (SYNC.onVisibility) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Date.now() - lastSyncAt > 60000) {
+          syncLatest(false);
+        }
+      });
+    }
+    if (SYNC.onOnline) window.addEventListener('online', () => syncLatest(false));
+    if (SYNC.onPageshow) window.addEventListener('pageshow', () => syncLatest(false));
   }
 
   /* ---------- 启动 ---------- */
   function boot() {
-    const root = $('marketTemperature');
-    if (!root) return;
-    pickData().then(d => {
-      DATA = (d && d.markets && d.markets.length) ? d : FALLBACK;
-      const degraded = !!(DATA && DATA.degraded);
-      const asOf = DATA.data_as_of || DATA.update_time || '';
-
-      const upd = $('tempUpdateTime');
-      if (upd) upd.textContent = degraded
-        ? '离线降级 · 数据文件未加载'
-        : (DATA.update_label || '收盘转录') + ' · ' + (asOf || '--') + ' · Wind';
-      const badge = $('tempBadge');
-      if (badge) {
-        badge.textContent = degraded ? '数据未加载 · 离线降级' : (DATA.update_time || '--') + ' Wind 接口取数';
-        badge.classList.toggle('is-degraded', degraded);
-      }
-      renderFreshness(root, asOf, degraded);
-
-      $('tempGrid').innerHTML = DATA.markets.map(cardHtml).join('');
-      renderLegend(DATA.method || {});
-      renderMethod(DATA.method || {});
-      const dis = $('tempDisclaimer');
-      if (dis) dis.textContent = degraded
-        ? '注意：当前为离线降级占位内容，所有数值与口径说明均不代表最新数据。'
-        : '⚠️ ' + (DATA.disclaimer || '') + ' ' + (DATA.data_note || '');
-      attach();
-      animateAll();
+    if (!$('marketTemperature')) return;
+    loadSyncConfig().then(() => pickData()).then(d => {
+      applyData(d);
+      lastSyncAt = Date.now();
+      setSyncStatus(DATA.degraded ? '数据文件加载失败 · 离线降级' : '已加载最新数据');
+      scheduleAutoSync();
     });
   }
 

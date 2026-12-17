@@ -240,7 +240,8 @@ def task_config(cfg, rep, log, args):
     required = [
         'index.html', 'data/summary.json', 'data/returns_matrix.json',
         'data/market_temperature.json', 'data/value_growth_ratio.json',
-        'maintenance/config.json', 'scripts/maintenance.py', 'scripts/audit_data.py',
+        'maintenance/config.json', 'config/temperature_source.json',
+        'scripts/maintenance.py', 'scripts/audit_data.py', 'scripts/sync_temperature.py',
         '.github/workflows/daily_update.yml',
     ]
     missing = [p for p in required if not os.path.exists(os.path.join(ROOT, p))]

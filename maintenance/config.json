@@ -34,6 +34,15 @@
       "cst": "交易日 15:30 后（现有日更任务，本机制不改动它）",
       "workflow": ".github/workflows/daily_update.yml",
       "tasks": ["update_daily"]
+    },
+    "temperature_sync": {
+      "cron_utc": "30 7 * * 1-5",
+      "cst": "交易日 15:30（与日更同一工作流，云端自动同步市场温度计）",
+      "workflow": ".github/workflows/daily_update.yml",
+      "tasks": ["update_daily"],
+      "_说明": "不新增工作流文件；由 scripts/update_daily.py 末尾调用 scripts/sync_temperature.py，从 config/temperature_source.json 声明的公开 HTTP 行情接口取数并写回 data/market_temperature.json，随日更由 bot 自动提交。前端 market-temperature.js 每 30 分钟自动同步。",
+      "source": "config/temperature_source.json",
+      "script": "scripts/sync_temperature.py"
     }
   },
 

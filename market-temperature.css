@@ -55,6 +55,12 @@
 }
 .temp-btn:hover { color: var(--accent); border-color: var(--accent); }
 .temp-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.temp-btn:disabled { opacity: .55; cursor: default; }
+/* 自动同步状态提示（由 market-temperature.js 动态注入，纯展示，不影响原有布局） */
+.temp-sync-status {
+  align-self: center; font-size: 11px; line-height: 1.4;
+  color: var(--text-secondary); white-space: nowrap;
+}
 
 /* ---- 三张卡片 ---- */
 .temp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }

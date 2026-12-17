@@ -1,0 +1,114 @@
+{
+  "schema": "temperature-source/v1",
+  "version": 1,
+  "_comment": "市场温度计数据源与自动同步配置。全部端点均为网站部署后可直接访问的公开 HTTP 接口，无需密钥、无需 Wind 连接器、无需本地脚本或人工推送。",
+
+  "publisher": {
+    "name": "志胜投资策略网站 · 市场温度计",
+    "site": "https://zsheng-007.github.io/strategy-website/",
+    "repo": "zsheng-007/strategy-website",
+    "data_file": "data/market_temperature.json"
+  },
+
+  "quote_api": {
+    "vendor": "腾讯财经公开行情接口（Tencent Finance Open Quote）",
+    "auth": "none",
+    "_comment": "公开行情端点：周线 K 线用于近十年分位，快照用于当前价复核。多域名串行回退，任一可用即可完成当日更新。",
+    "kline_domains": [
+      "web.ifzq.gtimg.cn",
+      "proxy.finance.qq.com/ifzqgtimg",
+      "ifzq.gtimg.cn"
+    ],
+    "kline_template": "https://{domain}/appstock/app/fqkline/get?param={symbol},week,{start},{end},640,qfq",
+    "snapshot_template": "https://qt.gtimg.cn/q={codes}",
+    "timeout_sec": 20,
+    "retry_per_symbol": 2,
+    "request_interval_sec": 0.12,
+    "user_agent": "Mozilla/5.0 (compatible; strategy-website-temperature/1.0)"
+  },
+
+  "window": {
+    "years": 10,
+    "frequency": "week",
+    "min_points": 120,
+    "percentile_rule": "当前收盘价在近十年周收盘序列中的百分位（等权平均后 × 100 换算为 0~100 度）",
+    "_comment": "公开行情接口不提供指数 PE(TTM) 十年分位；此处用可公开复现的『近十年价格分位』作为估值位置的近似刻度，口径差异在 method.source_note 中如实标注。"
+  },
+
+  "publish": {
+    "primary": "https://raw.githubusercontent.com/zsheng-007/strategy-website/main/data/market_temperature.json",
+    "fallback": "data/market_temperature.json",
+    "_comment": "前端自动同步的数据端点。raw.githubusercontent.com 返回 Access-Control-Allow-Origin: *，可直接跨域读取且不受 Pages CDN 1~3 分钟缓存延迟影响；同源 Pages 路径作为备源。"
+  },
+
+  "auto_sync": {
+    "interval_minutes": 30,
+    "on_visibility_change": true,
+    "on_online": true,
+    "on_pageshow": true,
+    "cache_bust": true,
+    "manual_refresh": true,
+    "timeout_ms": 12000
+  },
+
+  "universe": {
+    "_comment": "公开行情接口可查的代理标的池：A股 37（6 宽基指数 + 31 行业/主题 ETF）、港股 7（境内上市港股 ETF）。与原 Wind 指数池为近似映射，非一一对应；数量与原口径 37/7 对齐。",
+    "a_share": [
+      { "symbol": "sh000510", "name": "中证A500", "group": "宽基" },
+      { "symbol": "sh000016", "name": "上证50", "group": "宽基" },
+      { "symbol": "sh000300", "name": "沪深300", "group": "宽基" },
+      { "symbol": "sh000905", "name": "中证500", "group": "宽基" },
+      { "symbol": "sh000852", "name": "中证1000", "group": "宽基" },
+      { "symbol": "sz399006", "name": "创业板指", "group": "宽基" },
+      { "symbol": "sz159865", "name": "养殖ETF（猪肉+农业）", "group": "行业" },
+      { "symbol": "sz159870", "name": "化工ETF（基础化工）", "group": "行业" },
+      { "symbol": "sh515210", "name": "钢铁ETF", "group": "行业" },
+      { "symbol": "sh561330", "name": "有色ETF（有色金属）", "group": "行业" },
+      { "symbol": "sz159995", "name": "芯片ETF（电子）", "group": "行业" },
+      { "symbol": "sz159996", "name": "家电ETF（家用电器）", "group": "行业" },
+      { "symbol": "sh512690", "name": "酒ETF（食品饮料）", "group": "行业" },
+      { "symbol": "sh512010", "name": "医药ETF（医药+医疗）", "group": "行业" },
+      { "symbol": "sz159611", "name": "电力ETF（发电厂）", "group": "行业" },
+      { "symbol": "sh512220", "name": "房地产ETF", "group": "行业" },
+      { "symbol": "sz159766", "name": "旅游ETF（酒店+旅游+检测）", "group": "行业" },
+      { "symbol": "sz159745", "name": "建材ETF（建筑材料）", "group": "行业" },
+      { "symbol": "sh516090", "name": "新能源ETF（电力设备）", "group": "行业" },
+      { "symbol": "sh512660", "name": "军工ETF（国防军工）", "group": "行业" },
+      { "symbol": "sh512720", "name": "计算机ETF", "group": "行业" },
+      { "symbol": "sz159869", "name": "游戏ETF（传媒）", "group": "行业" },
+      { "symbol": "sh515880", "name": "通信ETF（5G）", "group": "行业" },
+      { "symbol": "sh516310", "name": "银行ETF", "group": "行业" },
+      { "symbol": "sh512880", "name": "证券ETF（证券+保险）", "group": "行业" },
+      { "symbol": "sh516110", "name": "汽车ETF", "group": "行业" },
+      { "symbol": "sh516960", "name": "机械ETF（机械设备）", "group": "行业" },
+      { "symbol": "sh515220", "name": "煤炭ETF", "group": "行业" },
+      { "symbol": "sh512580", "name": "环保ETF", "group": "行业" },
+      { "symbol": "sh512480", "name": "半导体ETF（补充代理）", "group": "行业" },
+      { "symbol": "sh515790", "name": "光伏ETF（补充代理）", "group": "行业" },
+      { "symbol": "sh515700", "name": "新能车ETF（补充代理）", "group": "行业" },
+      { "symbol": "sz159928", "name": "消费ETF（补充代理）", "group": "行业" },
+      { "symbol": "sh512400", "name": "有色金属ETF（补充代理）", "group": "行业" },
+      { "symbol": "sh512170", "name": "医疗ETF（补充代理）", "group": "行业" },
+      { "symbol": "sh516150", "name": "稀土ETF（补充代理）", "group": "行业" },
+      { "symbol": "sz159940", "name": "金融ETF（补充代理）", "group": "行业" }
+    ],
+    "hk": [
+      { "symbol": "sh513010", "name": "恒生科技ETF" },
+      { "symbol": "sh513750", "name": "港股通非银ETF" },
+      { "symbol": "sz159920", "name": "恒生ETF" },
+      { "symbol": "sh513820", "name": "港股通高股息ETF" },
+      { "symbol": "sz159699", "name": "恒生消费ETF" },
+      { "symbol": "sh513120", "name": "港股创新药ETF" },
+      { "symbol": "sz159323", "name": "港股汽车ETF" }
+    ]
+  },
+
+  "caliber": {
+    "us_value": 41.58,
+    "us_delta": 0.0,
+    "us_note": "美股 12 标的无对应公开数据源，维持转录值 41.58，变化记 0.00。",
+    "history_series_note": "十年走势折线为示意形态，history.mean / ge50 / lt30 为原图十年统计标注，禁止按 series 重算；历史转录点不回改、不重取。",
+    "incremental_fields": ["update_time", "data_as_of", "update_label", "data_note", "disclaimer", "series_note", "method.source_note", "method.skill", "source", "markets[0..1].value", "markets[0..1].delta", "markets[0..1].history.series[-1]", "markets[2].delta", "observations[]", "verification", "real_history.a/hk 末点"],
+    "protected_fields": ["schema", "method.formula", "method.universe_a", "method.universe_other", "method.window", "method.range", "method.thresholds", "method.rules", "markets[].history.mean", "markets[].history.ge50", "markets[].history.lt30", "markets[2].value", "real_history 历史点"]
+  }
+}
