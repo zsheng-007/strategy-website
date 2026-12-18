@@ -371,17 +371,21 @@ def main():
     print("\n=== 检查调仓与推送通知 ===")
     check_rebalance_and_notify(prices, all_positions, all_metrics)
 
-    # 7.5 市场温度计：从公开行情接口自动同步。
+    # 7.5 市场温度计：公开行情接口「价格分位探针」。
+    #     2026-12-18 修复：发布口径为 PE(TTM) 十年分位等权转录，公开接口只能取
+    #     近十年周收盘价分位，二者不可混用。此处默认走探针模式，只写
+    #     price_percentile_probe 字段，绝不改 markets[].value。
     #     刻意放在脚本内部（不改 .github/workflows），复用日更 CI 已有的
-    #     cron 定时 + 手动触发 + bot 云端自动提交；数据源为公开 HTTP 接口，
-    #     不依赖 Wind 连接器、不读会话注入的 MCP 配置、不需要任何凭据。
-    #     同步异常独立隔离，只打印告警并保留上次数据，不污染 summary / 一致性闸门。
-    print("\n=== 市场温度计：公开数据源自动同步 ===")
+    #     cron 定时 + 手动触发 + bot 云端自动提交。
+    #     探针异常独立隔离，只打印告警并保留上次数据，不污染 summary / 一致性闸门。
+    print("\n=== 市场温度计：价格分位探针（不改发布值） ===")
     try:
         import sync_temperature
-        sync_temperature.run()
+        ok = sync_temperature.run()
+        if not ok:
+            print("  ⚠ 温度计探针未通过校验/取数不完整，已保留上次数据（发布值不受影响）")
     except Exception as e:
-        print(f"  ⚠ 温度计同步跳过（保留上次数据）: {type(e).__name__}: {e}")
+        print(f"  ⚠ 温度计探针跳过（保留上次数据）: {type(e).__name__}: {e}")
 
     # 8. 一致性闸门：指标/时间点/图表必须全部自洽，否则让工作流失败、不提交脏数据。
     #    放在脚本内部（而非改 .github/workflows），避免 fine-grained token 缺 workflows 写权限。

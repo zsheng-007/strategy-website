@@ -15,17 +15,17 @@
   const FALLBACK = {
     degraded: true,
     schema: 'market-temperature/v1',
-    update_label: 'A股/港股 公开行情接口自动同步 · 美股转录',
-    update_time: '2026/12/03',
-    data_note: '当期温度由云端定时任务经公开行情接口自动同步，美股暂无数据源维持转录；十年走势为示意形态。不构成投资建议。',
+    update_label: '望京博格 PE 分位口径转录 · 12/17 收盘',
+    update_time: '2026/12/17',
+    data_note: '当期温度按望京博格参考图 PE(TTM) 十年分位等权口径转录；公开行情接口价格分位仅作探针，不参与发布。十年走势为示意形态。不构成投资建议。',
     method: {
-      source_note: 'A股/港股由云端定时任务经公开行情接口自动同步，美股仍为转录；前端文案由数据文件驱动。',
+      source_note: '当期温度由参考图 PE 分位分项表转录维护，公开行情接口价格分位仅作探针；前端文案由数据文件驱动。',
       name: '市场温度（估值分位等权法）',
       formula: 'T = ( 1 / N ) × Σ percentile_10y( PE_TTM_i ) × 100',
       formula_note: '各标的当日 PE(TTM) 在近 10 年历史序列中的百分位，乘以 100 换算为 0~100 度；37 个（A股）/ 7 个（港股）分位数等权算术平均，不是市值加权。',
       universe_a: '申万 31 个一级行业 + 6 个宽基指数：中证A500(000510.SH)、上证50、沪深300、中证500、创业板指、中证1000，共 37 个标的等权。',
-      universe_other: '港股 7 个标的（含港股通非银 931024.CSI）；美股 12 个标的（原图未逐一列明）。三者标的池与采样节奏不同，不宜直接横向比较。',
-      window: '滚动近 10 年：每个交易日以当日为终点向前推 10 年重算分位；分位数须逐标的逐日单问，区间批量查询会系统性偏高 15~27 度。',
+      universe_other: '港股 7 个标的（含港股通非银 931024.CSI）；美股 12 个标的（标普500、纳斯达克100 + 10 个 GICS 一级行业）。三者标的池与采样节奏不同，不宜直接横向比较。',
+      window: '滚动近 10 年：取各标的当日 PE(TTM) 在近 10 年历史序列中的分位数，等权平均；每个交易日以当日为终点向前推 10 年重算分位。',
       range: '0~100 度；A股近十年最高 71.64°（2026-02）、最低 8.45°（2018-12）。',
       thresholds: [
         { value: 30, label: '30 度以下 开始买入（可提高仓位）', side: 'buy' },
@@ -35,19 +35,19 @@
       caveats: ['「开始买入」≠ 直接满仓', '「开始卖出」≠ 立刻清仓'],
       rules: [
         '等权，不是市值加权；',
-        '新指数样本不足 120 个交易日不进均值；',
+        '新指数的 PE 分位数历史不足 3 年时不计入当日均值；',
         '港股标的池由 2 只扩展至 7 只，曲线两端不完全可比；',
-        '历史序列只补新点，末点必须等于当日快照等权平均；',
+        '历史序列只补新点，末点必须等于当日等权平均；',
         '美股按年采样，与 A股/港股日频口径不同。'
       ],
-      reference: '参考微信公众号「望京博格」市场温度计；标的清单与硬规则依据本地技能 wj-bogle-market-thermometer（44 标的定版）。'
+      reference: '参考微信公众号「望京博格」市场温度计 2026/12/17 图及编制方法说明；标的清单与硬规则依据本地技能 wj-bogle-market-thermometer（44 标的定版）。'
     },
-    disclaimer: '本组件为研究与教育用途，不构成投资建议。A股/港股为公开行情接口自动同步，美股为截图转录，十年走势为示意形态；温度是估值位置的模糊刻度，不是点位预测。',
-    series_note: 'history.series 为按参考图轮廓重建的月频示意形态（非真实历史温度序列）；真实历史采样点另存于 real_history。',
+    disclaimer: '本组件为研究与教育用途，不构成投资建议。当期值为参考图 PE 分位等权转录，十年走势为示意形态；公开接口价格分位探针为另一口径，不可直接比较。',
+    series_note: 'history.series 为按参考图轮廓重建的月频示意形态（非真实历史温度序列）；真实历史采样点另存于 real_history。2026-12-17 末点已同步为当日等权温度。',
     markets: [
-      { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 48.52, delta: 0.69, strategy: '常温 · 持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/12', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.41, ge50: 32, lt30: 9, note: '37 个标的口径固定，全程可比。', series: [] } },
-      { id: 'hk', name: '港股市场温度', short: '港股', universe_label: '7个标的', value: 22.32, delta: -1.30, strategy: '低温 · 可逐步买入', color: '#17a398', liquid_dark: '#0c837c', liquid_light: '#3ac9b7', bar: '#3b82f6', top_from: '#3b82f6', top_to: '#5eead4', history: { start: '2016/12', end: '2026/12', high: 87.37, high_date: '2020-12', low: 15.53, low_date: '2020-03', mean: 40.50, ge50: 26, lt30: 34, note: '标的由 2 只增至 7 只，早期与当前不完全可比。', series: [] } },
-      { id: 'us', name: '美股市场温度', short: '美股', universe_label: '12个标的', value: 41.58, delta: 0.00, strategy: '常温 · 持有观察', color: '#5bae3f', liquid_dark: '#3d8a28', liquid_light: '#8ed05a', bar: '#7c3aed', top_from: '#7c3aed', top_to: '#a5b4fc', history: { start: '2016/12', end: '2026/12', high: 79.86, high_date: '2020-12', low: 17.16, low_date: '2018-12', mean: 45.75, ge50: 5, lt30: 2, note: '按年采样，每年末一个点，末点为当日温度值。', series: [] } }
+      { id: 'a_share', name: 'A股市场温度', short: 'A股', universe_label: '37个标的', value: 46.71, delta: -0.17, strategy: '常温 · 持有观察', color: '#e8a600', liquid_dark: '#c98600', liquid_light: '#f7cd4a', bar: '#ef4444', top_from: '#ff6b4a', top_to: '#ffd28a', history: { start: '2016/12', end: '2026/12', high: 71.64, high_date: '2026-02', low: 8.45, low_date: '2018-12', mean: 46.52, ge50: 32, lt30: 9, note: '37 个标的口径固定，全程可比。', series: [] } },
+      { id: 'hk', name: '港股市场温度', short: '港股', universe_label: '7个标的', value: 20.54, delta: -0.03, strategy: '低温 · 可逐步买入', color: '#17a398', liquid_dark: '#0c837c', liquid_light: '#3ac9b7', bar: '#3b82f6', top_from: '#3b82f6', top_to: '#5eead4', history: { start: '2016/12', end: '2026/12', high: 87.37, high_date: '2020-12', low: 15.53, low_date: '2020-03', mean: 37.98, ge50: 26, lt30: 46, note: '标的由 2 只增至 7 只，早期与当前不完全可比。', series: [] } },
+      { id: 'us', name: '美股市场温度', short: '美股', universe_label: '12个标的', value: 33.34, delta: 0.00, strategy: '常温 · 持有观察', color: '#5bae3f', liquid_dark: '#3d8a28', liquid_light: '#8ed05a', bar: '#7c3aed', top_from: '#7c3aed', top_to: '#a5b4fc', history: { start: '2016/12', end: '2026/12', high: 79.86, high_date: '2020-12', low: 17.16, low_date: '2018-12', mean: 42.99, ge50: 5, lt30: 2, note: '按年采样，每年末一个点；美股 12 标的无公开 PE 分位源，沿用 12/17 转录值 33.34。', series: [] } }
     ]
   };
 
@@ -85,16 +85,18 @@
       && Array.isArray(d.markets) && d.markets.length === 3);
   }
 
-  // 数据指纹：只有内容真正变化才重渲染，避免轮询造成无谓动画与监听器累积
+  // 数据指纹：只有内容真正变化才重渲染，避免轮询造成无谓动画与监听器累积。
+  // 纳入 method.source_note / data_note，口径说明变更也能触发重渲染，避免旧文案残留。
   function fingerprint(d) {
-    return [d.update_time, d.data_as_of, d.update_label]
+    return [d.update_time, d.data_as_of, d.update_label,
+            (d.method && d.method.source_note) || '', d.data_note || '']
       .concat(d.markets.map(m => m.value + '/' + m.delta)).join('|');
   }
 
-  // 旧数据文件可能仍带已废弃取数通道的文案；展示层统一归一化，避免页面出现旧依赖字样。
+  // 如实展示数据来源标签，不做口径归一化。
+  // 历史版本曾把含 "Wind" 的标签强制改写为「公开行情接口自动同步」，掩盖了真实取数口径。
   function labelOf(d) {
-    const raw = String(d.update_label || '公开数据源自动同步');
-    return raw.indexOf('Wind') !== -1 ? 'A股/港股 公开行情接口自动同步 · 美股转录' : raw;
+    return String(d.update_label || 'PE 分位口径转录');
   }
 
   function asOfKey(d) {
@@ -203,7 +205,8 @@
     return isNaN(d.getTime()) ? null : d;
   }
 
-  // 仅按周一~周五计数、不含法定休市日，故为「约 N 个交易日」的保守估算。
+  // 仅按周一~周五计数、不含法定休市日，故为「约 N 个工作日」的估算，非精确交易日口径。
+  // 精确口径（含 market_holidays）由 maintenance.py 的巡检报告给出。
   function estimateWeekdayGap(raw) {
     const start = parseAsOf(raw);
     if (!start) return null;
@@ -239,7 +242,7 @@
     if (gap === null || gap < STALE_WARN_DAYS) { box.hidden = true; return; }
     const day = parseAsOf(asOfRaw);
     const hint = gap >= STALE_FAIL_DAYS ? '数据已明显滞后' : '数据可能滞后';
-    box.textContent = `${hint}约 ${gap} 个交易日（数据日 ${day ? day.toLocaleDateString('zh-CN') : asOfRaw}），请核实后再使用；精确口径见站点巡检报告。`;
+    box.textContent = `${hint}约 ${gap} 个工作日（数据日 ${day ? day.toLocaleDateString('zh-CN') : asOfRaw}；未扣除法定休市日），请核实后再使用；精确交易日口径见站点巡检报告。`;
     box.classList.remove('is-degraded');
     box.hidden = false;
   }
@@ -572,12 +575,13 @@
         setSyncStatus(DATA ? '同步失败 · 沿用已加载数据' : '数据文件加载失败');
         return false;
       }
-      // 主源 CDN 可能短暂滞后于同源备源：禁止数据倒退
-      if (!force && DATA && !DATA.degraded && asOfKey(d) < asOfKey(DATA)) {
+      // 主源 CDN 可能短暂滞后于同源备源：禁止数据倒退（手动刷新同样不绕过）。
+      // force 仅用于跳过「指纹相同」判断，不再允许把旧备源盖回新数据。
+      if (DATA && !DATA.degraded && asOfKey(d) < asOfKey(DATA)) {
         setSyncStatus('已是最新数据');
         return false;
       }
-      if (fingerprint(d) === lastFingerprint) {
+      if (!force && fingerprint(d) === lastFingerprint) {
         setSyncStatus('已是最新数据');
         return false;
       }

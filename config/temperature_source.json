@@ -1,7 +1,7 @@
 {
   "schema": "temperature-source/v1",
-  "version": 1,
-  "_comment": "市场温度计数据源与自动同步配置。全部端点均为网站部署后可直接访问的公开 HTTP 接口，无需密钥、无需 Wind 连接器、无需本地脚本或人工推送。",
+  "version": 2,
+  "_comment": "市场温度计数据源与口径配置。v2 修复（2026-12-18）：明确区隔『发布口径』与『探针口径』——发布口径为望京博格市场温度计的 PE(TTM) 近十年分位等权（转录/技能取数），公开行情接口只提供『近十年周收盘价分位』，仅作诊断探针，不再写入 markets[].value，避免用价格分位冒充估值分位造成系统性偏差。",
 
   "publisher": {
     "name": "志胜投资策略网站 · 市场温度计",
@@ -13,7 +13,7 @@
   "quote_api": {
     "vendor": "腾讯财经公开行情接口（Tencent Finance Open Quote）",
     "auth": "none",
-    "_comment": "公开行情端点：周线 K 线用于近十年分位，快照用于当前价复核。多域名串行回退，任一可用即可完成当日更新。",
+    "_comment": "公开行情端点：周线 K 线用于近十年价格分位探针，快照用于当前价复核。多域名串行回退，任一可用即可完成探针。仅探针使用，不参与发布口径。",
     "kline_domains": [
       "web.ifzq.gtimg.cn",
       "proxy.finance.qq.com/ifzqgtimg",
@@ -31,8 +31,10 @@
     "years": 10,
     "frequency": "week",
     "min_points": 120,
-    "percentile_rule": "当前收盘价在近十年周收盘序列中的百分位（等权平均后 × 100 换算为 0~100 度）",
-    "_comment": "公开行情接口不提供指数 PE(TTM) 十年分位；此处用可公开复现的『近十年价格分位』作为估值位置的近似刻度，口径差异在 method.source_note 中如实标注。"
+    "min_points_unit": "week",
+    "_comment": "min_points=120 的单位是『周』（约 2.3 年），仅用于探针样本过滤，与参考口径『新指数 PE 分位历史不足 3 年不计入均值』不是同一量纲，不可混用。此前版本把它误当作『120 个交易日』，属量纲错配。",
+    "percentile_rule": "探针口径：当前周收盘价在近十年周收盘序列中的百分位（中点法），等权平均后 ×100。这是价格位置，不是估值位置。",
+    "publish_percentile_rule": "发布口径：各标的当日 PE(TTM) 在近 10 年历史序列中的分位数，等权平均（非市值加权），×100 换算为 0~100 度。"
   },
 
   "publish": {
@@ -52,7 +54,7 @@
   },
 
   "universe": {
-    "_comment": "公开行情接口可查的代理标的池：A股 37（6 宽基指数 + 31 行业/主题 ETF）、港股 7（境内上市港股 ETF）。与原 Wind 指数池为近似映射，非一一对应；数量与原口径 37/7 对齐。",
+    "_comment": "公开行情接口可查的代理标的池，仅用于价格分位探针：A股 37（6 宽基指数 + 31 行业/主题 ETF）、港股 7（境内上市港股 ETF）。对应望京博格分项表『相关标的』列的 ETF 代码，并非其发布口径所用的 37/7 个指数的 PE 序列，二者不可替代。",
     "a_share": [
       { "symbol": "sh000510", "name": "中证A500", "group": "宽基" },
       { "symbol": "sh000016", "name": "上证50", "group": "宽基" },
@@ -104,11 +106,28 @@
   },
 
   "caliber": {
-    "us_value": 41.58,
+    "publish_mode": "pe_percentile_transcribed",
+    "_publish_mode_note": "发布口径固定为 PE(TTM) 十年分位等权（望京博格/技能转录），公开行情接口的价格分位只写入 price_percentile_probe 探针字段；如需临时用价格分位覆盖发布值，必须显式运行 sync_temperature.py --publish-price（默认关闭）。",
+    "reference_snapshot": {
+      "date": "2026-12-17",
+      "source": "望京博格的市场温度计 2026/12/17（收盘数据 · 数据来源 Wind）分项表『行业温度』等权平均",
+      "a_share": 46.71,
+      "hk": 20.54,
+      "us": 33.34,
+      "deltas": { "a_share": -0.17, "hk": -0.03, "us": 0.0 },
+      "verification": "港股 7 项 2.28/2.80/2.85/4.31/17.24/34.85/79.46 等权=20.54；A股 37 项等权=46.71；美股 12 项 1.55/8.04/9.67/16.44/22.97/24.08/32.32/34.91/51.03/55.18/57.32/86.50 等权=33.34，均与卡片值一致。",
+      "note": "外部基准锚点，用于护栏校验；不是自动取数结果，需随参考图/技能更新手动维护。"
+    },
+    "max_publish_deviation_degrees": 5,
+    "max_probe_deviation_degrees": 10,
+    "_deviation_note": "publish 模式下价格分位与 reference_snapshot 偏差超过 max_publish_deviation_degrees 时拒写；probe 模式下超过 max_probe_deviation_degrees 时在日志与探针字段标注『与 PE 分位口径显著偏离』，提醒口径不可比。",
+    "require_full_coverage": true,
+    "_coverage_note": "publish 模式要求有效标的数达到名义标的数（37/7/12）；不足则拒写，避免样本缩水造成均值漂移。probe 模式仅记录覆盖度。",
+    "us_value": 33.34,
     "us_delta": 0.0,
-    "us_note": "美股 12 标的无对应公开数据源，维持转录值 41.58，变化记 0.00。",
-    "history_series_note": "十年走势折线为示意形态，history.mean / ge50 / lt30 为原图十年统计标注，禁止按 series 重算；历史转录点不回改、不重取。",
-    "incremental_fields": ["update_time", "data_as_of", "update_label", "data_note", "disclaimer", "series_note", "method.source_note", "method.skill", "source", "markets[0..1].value", "markets[0..1].delta", "markets[0..1].history.series[-1]", "markets[2].delta", "observations[]", "verification", "real_history.a/hk 末点"],
-    "protected_fields": ["schema", "method.formula", "method.universe_a", "method.universe_other", "method.window", "method.range", "method.thresholds", "method.rules", "markets[].history.mean", "markets[].history.ge50", "markets[].history.lt30", "markets[2].value", "real_history 历史点"]
+    "us_note": "美股 12 标的无公开 PE 分位数据源，维持望京博格 2026/12/17 分项表转录值 33.34（12 项等权）；变化为较上一交易日 -0.00°。此前硬编码 41.58 为 12/01 旧转录值，已废弃。",
+    "history_series_note": "十年走势折线为示意形态，history.mean / ge50 / lt30 为参考图十年统计标注，禁止按 series 重算；历史转录点不回改、不重取。",
+    "incremental_fields": ["update_time", "data_as_of", "update_label", "data_note", "disclaimer", "series_note", "method.source_note", "method.skill", "source", "markets[0..2].value", "markets[0..2].delta", "markets[0..2].history.series[-1]", "observations[]", "verification", "real_history.a/hk 末点", "price_percentile_probe"],
+    "protected_fields": ["schema", "method.formula", "method.formula_note", "method.universe_a", "method.universe_other", "method.window", "method.range", "method.thresholds", "method.rules", "markets[].history.mean", "markets[].history.ge50", "markets[].history.lt30", "real_history 历史点"]
   }
 }

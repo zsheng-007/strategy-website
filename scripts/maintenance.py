@@ -445,8 +445,9 @@ def task_health(cfg, rep, log, args):
     else:
         rep.fail('health', 'FRESHNESS', 'summary.json 缺 data_range.end')
 
-    # 7b) 市场温度计新鲜度（独立于 summary.json 的人工取数链路）
-    # 背景：data/market_temperature.json 不在日更 CI 内，靠本机 Wind 连接器人工生成；
+    # 7b) 市场温度计新鲜度（独立于 summary.json 的转录取数链路）
+    # 背景：当期温度为望京博格参考图 PE(TTM) 十年分位等权转录，需按每日参考图/技能维护；
+    # 公开行情接口仅作价格分位探针（scripts/sync_temperature.py 探针模式），不参与发布。
     # 只看 summary.json 的 FRESHNESS 会漏检该组件停更，故单独校验 data_as_of。
     mt = read_json(os.path.join(ROOT, 'data', 'market_temperature.json'), {}) or {}
     mt_raw = str(mt.get('data_as_of') or mt.get('update_time') or '')
@@ -457,11 +458,11 @@ def task_health(cfg, rep, log, args):
         if mt_gap >= th['stale_fail_weekdays']:
             rep.fail('health', 'TEMP_FRESHNESS',
                      f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日未更新'
-                     f'（阈值 {th["stale_fail_weekdays"]}；需本机 Wind 连接器重新取数）')
+                     f'（阈值 {th["stale_fail_weekdays"]}；需按望京博格当日参考图/技能转录更新）')
         elif mt_gap >= th['stale_warn_weekdays']:
             rep.warn('health', 'TEMP_FRESHNESS',
                      f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日'
-                     f'（警告阈值 {th["stale_warn_weekdays"]}；需本机 Wind 连接器重新取数）')
+                     f'（警告阈值 {th["stale_warn_weekdays"]}；需按参考图/技能转录更新）')
         else:
             rep.ok('health', 'TEMP_FRESHNESS',
                    f'温度计数据日 {mt_end.isoformat()}，滞后 {mt_gap} 个交易日，正常')

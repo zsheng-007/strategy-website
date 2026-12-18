@@ -37,10 +37,10 @@
     },
     "temperature_sync": {
       "cron_utc": "30 7 * * 1-5",
-      "cst": "交易日 15:30（与日更同一工作流，云端自动同步市场温度计）",
+      "cst": "交易日 15:30（与日更同一工作流，运行价格分位探针）",
       "workflow": ".github/workflows/daily_update.yml",
       "tasks": ["update_daily"],
-      "_说明": "不新增工作流文件；由 scripts/update_daily.py 末尾调用 scripts/sync_temperature.py，从 config/temperature_source.json 声明的公开 HTTP 行情接口取数并写回 data/market_temperature.json，随日更由 bot 自动提交。前端 market-temperature.js 每 30 分钟自动同步。",
+      "_说明": "不新增工作流文件；由 scripts/update_daily.py 末尾调用 scripts/sync_temperature.py 的探针模式，从 config/temperature_source.json 声明的公开 HTTP 行情接口取数，仅写入 data/market_temperature.json 的 price_percentile_probe 字段（口径对照/漂移诊断），不覆盖 markets[].value 发布值。发布口径为望京博格参考图 PE(TTM) 十年分位等权转录，需按参考图/技能维护，并按 TEMP_FRESHNESS 巡检新鲜度。前端 market-temperature.js 每 30 分钟自动同步。",
       "source": "config/temperature_source.json",
       "script": "scripts/sync_temperature.py"
     }
