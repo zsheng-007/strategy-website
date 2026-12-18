@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-17 22:46:22+0000",
+  "updated_at": "2026-12-18 22:43:23+0000",
   "overall": "WARN",
   "last_run": {
     "source": "ci",
@@ -11,10 +11,10 @@
       "security",
       "cert"
     ],
-    "duration_s": 2.9,
+    "duration_s": 4.2,
     "counts": {
-      "OK": 32,
-      "WARN": 2,
+      "OK": 31,
+      "WARN": 3,
       "FAIL": 0,
       "SKIP": 1
     },
@@ -30,10 +30,12 @@
       ]
     },
     "health": {
-      "status": "OK",
+      "status": "WARN",
       "checks": 16,
       "failed": [],
-      "warned": []
+      "warned": [
+        "UPDATE_WARNINGS: 上次日更 1 个环节未成功: ['无行业轮动']"
+      ]
     },
     "deps": {
       "status": "WARN",
@@ -57,18 +59,6 @@
     }
   },
   "history": [
-    {
-      "at": "2026-12-01 11:24:15+0800",
-      "overall": "WARN",
-      "source": "local",
-      "statuses": {
-        "config": "WARN",
-        "health": "WARN",
-        "deps": "WARN",
-        "security": "OK",
-        "cert": "OK"
-      }
-    },
     {
       "at": "2026-12-01 11:25:12+0800",
       "overall": "WARN",
@@ -274,6 +264,18 @@
       "statuses": {
         "config": "WARN",
         "health": "OK",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-18 22:43:23+0000",
+      "overall": "WARN",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "WARN",
         "deps": "WARN",
         "security": "OK",
         "cert": "OK"
