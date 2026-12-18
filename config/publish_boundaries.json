@@ -1,0 +1,28 @@
+{
+  "schema": "publish-boundaries/v1",
+  "_comment": "各策略「回测走势 / 发布后真实走势」分界配置。分界点不直接用日历日，而是取净值序列中 >= published_at 的首个实际交易日，保证边界日期准确且与图表 x 轴一致。新增策略只需在此登记 published_at，前端全部图表自动跟随。",
+  "site_launch": {
+    "date": "2026-11-30",
+    "published_at": "2026-11-30 16:58:48+0800",
+    "commit": "d9ad65f",
+    "source": "仓库首个站点代码提交（2026-11-30，策略展示站正式发布）"
+  },
+  "boundary_rule": "分界点 = 该策略 nav 日期数组中首个 >= published_at 的交易日；分界点及其之后为「发布后真实走势」，之前为「回测走势」。发布日期非交易日时自动顺延到下一交易日，不产生错位。策略未单独登记时回退到站点发布日。",
+  "visual": {
+    "backtest": { "label": "回测走势", "line_width": 1.8, "opacity": 0.9 },
+    "live": { "label": "发布后真实走势", "color": "#d4af37", "line_width": 2.8, "type": "solid" },
+    "marker": { "color": "#d4af37", "type": "dashed", "width": 1.6 },
+    "area": "rgba(212,175,55,0.07)",
+    "_note": "全站统一：回测段沿用各策略原色细实线；发布后段统一金色加粗实线；分界为金色虚线 + 发布后区域淡金底纹。"
+  },
+  "default_published_at": "2026-11-30",
+  "strategies": {
+    "momentum": { "published_at": "2026-11-30", "source": "站点首批发布策略（d9ad65f）" },
+    "equal_weight": { "published_at": "2026-11-30", "source": "站点首批发布策略（d9ad65f）" },
+    "relative_strength": { "published_at": "2026-11-30", "source": "站点首批发布策略（d9ad65f，2026-12-05 已下架，数据保留）" },
+    "value_growth_rotation_2": { "published_at": "2026-11-30", "source": "站点首批发布策略；比值信号图于 2026-12-01 上线（6d522e0）" },
+    "no_industry": { "published_at": "2026-11-30", "source": "站点首批发布策略（d9ad65f）" },
+    "multi_asset": { "published_at": "2026-11-30", "source": "站点首批发布策略（d9ad65f）" },
+    "dividend_nasdaq_equal": { "published_at": "2026-12-05", "source": "strategy_registry.json history 的 add 事件（2026-12-05 11:05:00+0800）" }
+  }
+}

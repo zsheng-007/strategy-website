@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-12-17 15:20:10",
+  "update_time": "2026-12-08 20:22:21",
   "etfs": {
     "512040": {
       "name": "价值ETF",
@@ -125,17 +125,17 @@
     },
     {
       "name": "价值成长轮动策略2",
-      "total_return": 299.49,
-      "annual_return": 19.98,
+      "total_return": 286.82,
+      "annual_return": 19.32,
       "max_drawdown": -32.93,
-      "sharpe": 0.777,
-      "calmar": 0.607,
-      "win_rate": 51.36,
-      "volatility": 24.79,
+      "sharpe": 0.753,
+      "calmar": 0.587,
+      "win_rate": 51.4,
+      "volatility": 24.86,
       "start_date": "2019-01-02",
-      "end_date": "2026-11-27",
-      "trading_days": 1916,
-      "sample_days": 1917,
+      "end_date": "2026-12-17",
+      "trading_days": 1930,
+      "sample_days": 1931,
       "strategy_type": "value_growth_rotation_2",
       "description": "创业板指/中证红利比值轮动：上穿0.62持红利、下穿0.40持创业板，带内保持"
     }

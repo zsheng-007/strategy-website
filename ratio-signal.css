@@ -75,12 +75,22 @@
 .rs-band { fill: rgba(88,166,255,0.055); }
 .rs-thr-up { stroke: #ef4444; stroke-width: 1.2; stroke-dasharray: 6 4; opacity: .85; }
 .rs-thr-dn { stroke: #1d9e75; stroke-width: 1.2; stroke-dasharray: 6 4; opacity: .85; }
+/* 回测段：策略原色细线；发布后段：统一金色加粗（与全站 publish-boundary.js 一致） */
 .rs-line {
-  fill: none; stroke: #58a6ff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+  fill: none; stroke: #58a6ff; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: rs-draw 1.15s ease forwards;
+}
+.rs-line-live {
+  fill: none; stroke: #d4af37; stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round;
   stroke-dasharray: 1; stroke-dashoffset: 1;
   animation: rs-draw 1.15s ease forwards;
 }
 @keyframes rs-draw { to { stroke-dashoffset: 0; } }
+/* 发布分界：淡金底纹 + 金色虚线 + 日期标注 */
+.rs-boundary-area { fill: rgba(212,175,55,0.07); }
+.rs-boundary-line { stroke: #d4af37; stroke-width: 1.6; stroke-dasharray: 5 4; opacity: .9; }
+.rs-boundary-label { fill: #d4af37; font-size: 10px; font-weight: 600; font-family: inherit; }
 .rs-cross { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; opacity: .7; }
 .rs-hover-dot { fill: #58a6ff; stroke: #fff; stroke-width: 1.5; }
 .rs-tooltip {
@@ -127,5 +137,5 @@
   .rs-tick { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rs-line { animation: none; stroke-dashoffset: 0; }
+  .rs-line, .rs-line-live { animation: none; stroke-dashoffset: 0; }
 }

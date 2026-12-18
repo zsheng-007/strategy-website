@@ -19,6 +19,8 @@
 <meta name="twitter:description" content="A股ETF量化策略、净值与回撤对比、市场温度计及价值成长轮动信号。">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js" integrity="sha384-o5uz97et3bErHvpKfD4Jz4n0JfhJDWABFuF4NP+iEEDxE1VwMWJ19QGR0lqFZnr6" crossorigin="anonymous"></script>
+<!-- 发布分界共享工具：index.html 与 ratio-signal.js 共用同一套视觉样式与边界算法 -->
+<script src="publish-boundary.js"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"志胜投资策略","url":"https://zsheng-007.github.io/strategy-website/","description":"A股ETF量化策略、净值与回撤对比、市场温度计及价值成长轮动信号。","inLanguage":"zh-CN"}
 </script>
@@ -484,6 +486,7 @@ tbody tr:hover { background: var(--bg-hover); }
         ℹ️ 数据更新：<span id="dataRange">--</span> ｜ 调仓频率：各策略独立（周频 / 月频 / 日频信号 / 信号触发） ｜ 数据源：腾讯行情<br>
         对比基准：中证红利(000922) + 标普500(us.INX，海外基准) ｜ 在架 <span id="strategyCount">--</span> 个策略<span id="retiredCount"></span><br>
         <span style="color:#f59e0b;">⚠️ 各策略回测起点不同（受标的成立时间与信号预热期限制），净值对比图中不同起点的曲线不可直接比较绝对水平，请以各自详情页标注的区间为准。</span>
+        <div class="note" id="overviewBoundaryNote" style="margin-top:8px;border-left:3px solid #d4af37;"></div>
       </div>
     </div>
     <div class="strategy-grid" id="strategyCards">
@@ -512,6 +515,7 @@ tbody tr:hover { background: var(--bg-hover); }
     <div class="card">
       <h3 class="card-title">策略净值对比</h3>
       <div class="card-subtitle">所有策略与基准指数的归一化净值曲线</div>
+      <div class="note" id="compareBoundaryNote" style="border-left:3px solid #d4af37;"></div>
       <div id="compareChart" class="chart-container large" role="img" aria-label="所有策略与中证红利、标普500的归一化净值对比图"></div>
     </div>
     <div class="card">
@@ -520,6 +524,7 @@ tbody tr:hover { background: var(--bg-hover); }
     </div>
     <div class="card">
       <h3 class="card-title">回撤对比</h3>
+      <div class="note" id="drawdownBoundaryNote" style="border-left:3px solid #d4af37;"></div>
       <div id="drawdownChart" class="chart-container" role="img" aria-label="所有策略的历史回撤对比图"></div>
     </div>
   </section>
@@ -575,6 +580,10 @@ let BENCHMARK_DATA = {};
 let RETURNS_MATRIX = null;
 // 风格指数长样本验证（成长100/价值100，周频 vs 季频）。缺失时详情页降级为纯文字说明。
 let STYLE_LONG_SAMPLE = null;
+// 发布分界配置（config/publish_boundaries.json）与自动刷新状态
+let BOUNDARIES = null;
+let DATA_FP = null;
+let REFRESH_TIMER = null;
 let charts = {};
 
 const STRATEGY_META = {
@@ -657,7 +666,9 @@ function benchmarkSeries(bm, dates) {
 // ============================================================
 async function loadJSON(path) {
   try {
-    const r = await fetch(path, { cache: 'no-cache' });
+    // 带时间戳 + no-cache：日更后 30 分钟轮询能绕开 Pages CDN 缓存拿到最新数据
+    const sep = path.indexOf('?') >= 0 ? '&' : '?';
+    const r = await fetch(path + sep + 't=' + Date.now(), { cache: 'no-cache' });
     if (!r.ok) return null;
     return await r.json();
   } catch(e) {
@@ -668,13 +679,14 @@ async function loadJSON(path) {
 
 async function loadAllData() {
   // 并行加载互不依赖的数据，避免逐个请求拉长首屏等待时间。
-  const [summary, registry, strategyResults, benchmarkResults, returnsMatrix, styleLongSample] = await Promise.all([
+  const [summary, registry, strategyResults, benchmarkResults, returnsMatrix, styleLongSample, boundaries] = await Promise.all([
     loadJSON('data/summary.json'),
     loadJSON('data/strategy_registry.json'),
     Promise.all(Object.keys(STRATEGY_META).map(key => loadJSON(`data/strategies/${key}.json`))),
     Promise.all(Object.keys(BENCHMARK_META).map(key => loadJSON(`data/benchmarks/${key}.json`))),
     loadJSON('data/returns_matrix.json'),
     loadJSON('data/validation/style_index_long_sample.json'),
+    loadJSON('config/publish_boundaries.json'),
   ]);
 
   SUMMARY = summary;
@@ -690,6 +702,27 @@ async function loadAllData() {
   Object.keys(BENCHMARK_META).forEach((key, i) => { BENCHMARK_DATA[key] = benchmarkResults[i]; });
   RETURNS_MATRIX = returnsMatrix;
   STYLE_LONG_SAMPLE = styleLongSample;
+  BOUNDARIES = boundaries;
+  // 配置缺失时 PB 仍可用内置默认值，保证分界标记不会因为单个文件加载失败而整站消失。
+  if (window.PB) window.PB.configure(BOUNDARIES || {});
+  DATA_FP = dataFingerprint();
+}
+
+// 数据指纹：只覆盖「会影响图表与指标」的字段。自动刷新靠它判断是否需要重绘，
+// 避免每 30 分钟无谓地 dispose/init 全部 ECharts 实例。
+function dataFingerprint() {
+  const parts = [SUMMARY && SUMMARY.update_time, RETURNS_MATRIX && RETURNS_MATRIX.latest_data_date,
+                 BOUNDARIES && BOUNDARIES.schema, REGISTRY && REGISTRY.updated_at];
+  Object.keys(STRATEGY_META).forEach(k => {
+    const d = STRATEGY_DATA[k];
+    if (d && d.nav && d.nav.length) parts.push(k, d.nav.length, d.nav[d.nav.length - 1].date,
+                                                d.nav[d.nav.length - 1].nav);
+  });
+  Object.keys(BENCHMARK_META).forEach(k => {
+    const d = BENCHMARK_DATA[k];
+    if (d && d.nav && d.nav.length) parts.push('bm-' + k, d.nav[d.nav.length - 1].date);
+  });
+  return window.PB ? window.PB.fingerprint(parts) : parts.join('|');
 }
 
 // 渲染「等权再平衡」详情页里的长样本验证对比表。
@@ -795,6 +828,13 @@ function strategyList() {
 function renderOverview() {
   if (!SUMMARY) return;
 
+  const obn = document.getElementById('overviewBoundaryNote');
+  if (obn && window.PB) {
+    const d0 = STRATEGY_DATA['momentum'];
+    const dts = (d0 && d0.nav) ? d0.nav.map(x => x.date) : [];
+    obn.innerHTML = window.PB.note('momentum', dts) +
+      '｜发布日期与边界交易日口径见 <code>config/publish_boundaries.json</code>';
+  }
   document.getElementById('updateTime').textContent = SUMMARY.update_time;
 
   const container = document.getElementById('strategyCards');
@@ -945,21 +985,33 @@ function renderMiniChart(stype) {
   const el = document.getElementById(`mini-chart-${stype}`);
   if (!el) return;
 
+  // 自动刷新会重复调用，先清理旧实例（否则 ECharts 报 already initialized 且堆积）
+  const old = echarts.getInstanceByDom(el);
+  if (old) old.dispose();
   const chart = echarts.init(el);
   const meta = STRATEGY_META[stype];
+  const dates = data.nav.map(d => d.date);
+  const values = data.nav.map(d => d.nav);
+  const V = window.PB ? window.PB.visual() : null;
+  const main = {
+    type: 'line',
+    data: values,
+    smooth: false,
+    symbol: 'none',
+    lineStyle: { color: meta.color, width: V ? V.backtest.line_width : 1.8, opacity: V ? V.backtest.opacity : 0.9 },
+    itemStyle: { color: meta.color },
+    areaStyle: { color: meta.color, opacity: 0.1 },
+  };
+  const series = [main];
+  if (window.PB) {
+    const live = window.PB.decorate(main, dates, values, stype, { fontSize: 9, label: '发布' });
+    if (live) series.push(live);
+  }
   chart.setOption({
     grid: { top: 5, bottom: 5, left: 0, right: 0 },
-    xAxis: { type: 'category', show: false, data: data.nav.map(d => d.date) },
+    xAxis: { type: 'category', show: false, data: dates },
     yAxis: { type: 'value', show: false },
-    series: [{
-      type: 'line',
-      data: data.nav.map(d => d.nav),
-      smooth: false,
-      symbol: 'none',
-      lineStyle: { color: meta.color, width: 1.5 },
-      itemStyle: { color: meta.color },
-      areaStyle: { color: meta.color, opacity: 0.1 },
-    }],
+    series,
   });
 }
 
@@ -1046,6 +1098,7 @@ function renderAllDetails() {
     </div>
     <div class="card-subtitle">${combo3Label()} —— ${cnt}共用价值ETF(512040) 与成长ETF(159259)，起点均归一化为 1.00，因此可直接比较绝对净值水平</div>
     <div class="note">当前区间：${combo3Range()} ｜ 上图：${comboN} 条策略净值 + 中证红利 / 标普500（按日期对齐、同起点归一化）｜ 下图：${comboN} 条策略各自回撤区间 ｜ 点击图例可单独显示或隐藏 ｜ 支持底部缩放拖拽</div>
+    <div class="note" style="border-left:3px solid #d4af37;">${window.PB ? window.PB.note(combo3Keys()[0], (STRATEGY_DATA[combo3Keys()[0]] && STRATEGY_DATA[combo3Keys()[0]].nav || []).map(x => x.date)) + '｜本图各成员发布后段统一金色加粗' : ''}</div>
     <div id="cb-combo3" class="chart-container combo3" role="img" aria-label="${combo3Label()}的净值、基准与回撤合并对比图"></div>
   </div>
   `;
@@ -1096,6 +1149,7 @@ function renderAllDetails() {
       </div>
       <div class="card-subtitle">${meta.desc || ''}</div>
       <div class="note">📅 回测区间：${m.start_date} ~ ${m.end_date}（${m.trading_days}个交易日）｜ 当前持仓：<b>${fmtCurrentHolding(data)}</b></div>
+      <div class="note" style="border-left:3px solid #d4af37;">${window.PB ? window.PB.note(stype, (data.nav || []).map(x => x.date)) : ''}</div>
       <div class="metrics-grid">
         <div class="metric"><div class="metric-label">总收益</div><div class="metric-value ${retClass}">${m.total_return>0?'+':''}${m.total_return}%</div></div>
         <div class="metric"><div class="metric-label">年化收益</div><div class="metric-value ${retClass}">${m.annual_return>0?'+':''}${m.annual_return}%</div></div>
@@ -1175,10 +1229,36 @@ function renderDetailCharts(stype) {
   });
 
   const chart = echarts.init(el);
+  const optSeries = series.map(d => ({
+    name: d.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
+    color: d.color,
+    data: trimLeadingNulls(d.data), smooth: false, symbol: 'none', connectNulls: true,
+    itemStyle: { color: d.color },
+    lineStyle: { color: d.color, width: d.width, type: d.name === meta.name ? 'solid' : 'dashed' },
+    emphasis: { focus: 'series' },
+    areaStyle: d.name === meta.name ? { color: d.color, opacity: 0.07 } : undefined,
+  }));
+  const ddSeries = {
+    name: '回撤', type: 'line', xAxisIndex: 1, yAxisIndex: 1,
+    data: drawdowns, symbol: 'none', smooth: false,
+    lineStyle: { color: '#ef4444', width: 1.3 },
+    areaStyle: { color: '#ef4444', opacity: 0.18 },
+    tooltip: { valueFormatter: v => v ? v.toFixed(2) + '%' : '0%' },
+  };
+  const legendData = series.map(d => d.name);
+  if (window.PB) {
+    // 主策略净值：回测段（原色细线）+ 发布后段（统一金色加粗）+ 分界竖线/底纹
+    const live = window.PB.decorate(optSeries[0], dates, navs, stype);
+    if (live) { optSeries.push(live); legendData.push(...window.PB.legendNames()); }
+    // 回撤子图沿用同一分界标记，保证上下两个 grid 的边界日期一致
+    const mk = window.PB.markers(dates, stype, { fontSize: 9, label: '发布' });
+    if (mk.markLine) ddSeries.markLine = mk.markLine;
+    if (mk.markArea) ddSeries.markArea = mk.markArea;
+  }
   chart.setOption({
     aria: { enabled: true, decal: { show: true } },
     tooltip: { trigger: 'axis', axisPointer: { type: 'cross', link: [{ xAxisIndex: 'all' }] } },
-    legend: { data: series.map(d => d.name), textStyle: { color: '#8b949e' }, top: 0 },
+    legend: { data: legendData, textStyle: { color: '#8b949e' }, top: 0 },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     grid: [
       { top: 30, bottom: '34%', left: 60, right: 20 },
@@ -1196,24 +1276,7 @@ function renderDetailCharts(stype) {
       { type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100 },
       { type: 'slider', xAxisIndex: [0, 1], bottom: 4, height: 22, borderColor: 'rgba(139,148,158,0.3)', textStyle: { color: '#8b949e', fontSize: 10 } },
     ],
-    series: [
-      ...series.map(d => ({
-        name: d.name, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-        color: d.color,
-        data: trimLeadingNulls(d.data), smooth: false, symbol: 'none', connectNulls: true,
-        itemStyle: { color: d.color },
-        lineStyle: { color: d.color, width: d.width, type: d.name === meta.name ? 'solid' : 'dashed' },
-        emphasis: { focus: 'series' },
-        areaStyle: d.name === meta.name ? { color: d.color, opacity: 0.07 } : undefined,
-      })),
-      {
-        name: '回撤', type: 'line', xAxisIndex: 1, yAxisIndex: 1,
-        data: drawdowns, symbol: 'none', smooth: false,
-        lineStyle: { color: '#ef4444', width: 1.3 },
-        areaStyle: { color: '#ef4444', opacity: 0.18 },
-        tooltip: { valueFormatter: v => v ? v.toFixed(2) + '%' : '0%' },
-      },
-    ],
+    series: [...optSeries, ddSeries],
   });
 }
 
@@ -1289,6 +1352,18 @@ function renderComboChart() {
     }
   }
 
+  // 发布分界：每个成员的发布后段统一金色加粗（同名 series 共用一个图例项），
+  // 分界竖线/底纹只挂一次（首条净值与首条回撤），避免多策略共图出现重复标记。
+  if (window.PB) {
+    valid.forEach(k => {
+      const full = dates.map(d => (navMaps[k][d] === undefined ? null : navMaps[k][d]));
+      const live = window.PB.liveSeries(dates, full, k);
+      if (live) { live.xAxisIndex = 0; live.yAxisIndex = 0; netSeries.push(live); }
+    });
+    const mk = window.PB.markers(dates, valid[0]);
+    if (mk.markLine) { netSeries[0].markLine = mk.markLine; if (ddSeries[0]) ddSeries[0].markLine = mk.markLine; }
+    if (mk.markArea) { netSeries[0].markArea = mk.markArea; if (ddSeries[0]) ddSeries[0].markArea = mk.markArea; }
+  }
   const allSeries = netSeries.concat(ddSeries);
   const chart = echarts.init(el);
   charts.combo3 = chart;
@@ -1301,7 +1376,7 @@ function renderComboChart() {
     },
     legend: {
       type: 'scroll', top: 0,
-      data: allSeries.map(s => s.name),
+      data: Array.from(new Set(allSeries.map(s => s.name))),
       textStyle: { color: '#8b949e' },
       pageTextStyle: { color: '#8b949e' },
       itemWidth: 26, itemHeight: 12, itemGap: 14,
@@ -1491,6 +1566,23 @@ function renderCompare() {
     }
   }
 
+  // 多策略共图：统一用站点发布日的分界竖线 + 发布后淡金底纹区分两段，
+  // 避免给 6+ 条曲线各叠一条金色线造成图例与视觉混乱；单个策略的两段样式见各详情页。
+  let compareMarkers = null;
+  if (window.PB) {
+    compareMarkers = window.PB.markers(dates, 'momentum');
+    if (series[0]) {
+      if (compareMarkers.markLine) series[0].markLine = compareMarkers.markLine;
+      if (compareMarkers.markArea) series[0].markArea = compareMarkers.markArea;
+    }
+    const n = document.getElementById('compareBoundaryNote');
+    if (n) n.innerHTML = window.PB.note('momentum', dates) +
+      '<br>多策略共图以站点发布日为统一分界；各策略自身的两段走势样式见「策略详情」。';
+    const dn = document.getElementById('drawdownBoundaryNote');
+    if (dn) dn.innerHTML = window.PB.note('momentum', dates);
+  }
+  const oldCmp = echarts.getInstanceByDom(document.getElementById('compareChart'));
+  if (oldCmp) oldCmp.dispose();
   const chart = echarts.init(document.getElementById('compareChart'));
   chart.setOption({
     aria: { enabled: true, decal: { show: true } },
@@ -1556,6 +1648,12 @@ function renderCompare() {
       connectNulls: true,
     });
   }
+  if (compareMarkers && ddSeries[0]) {
+    if (compareMarkers.markLine) ddSeries[0].markLine = compareMarkers.markLine;
+    if (compareMarkers.markArea) ddSeries[0].markArea = compareMarkers.markArea;
+  }
+  const oldDD = echarts.getInstanceByDom(document.getElementById('drawdownChart'));
+  if (oldDD) oldDD.dispose();
   const ddChart = echarts.init(document.getElementById('drawdownChart'));
   ddChart.setOption({
     tooltip: { trigger: 'axis', formatter: p => p.map(x => `${x.seriesName}: ${x.value ? x.value.toFixed(2) : 'N/A'}%`).join('<br/>') },
@@ -1690,6 +1788,58 @@ async function init() {
   renderAllDetails();
   renderLongSample();
   setupNav();
+  startAutoRefresh();
+}
+
+// ============================================================
+// 自动刷新：日更 / 比值信号同步后，主数据与全部图表同步使用最新结果
+// 只在数据指纹变化时重绘，且不破坏用户当前所在 section 与图表实例。
+// ============================================================
+const AUTO_REFRESH_MS = 30 * 60 * 1000;
+
+function activeSection() {
+  const s = document.querySelector('.section.active');
+  return s ? s.id.replace('section-', '') : 'overview';
+}
+
+function disposeAllCharts() {
+  Object.values(charts).forEach(c => { try { c && c.dispose(); } catch (e) { /* ignore */ } });
+  charts = {};
+  document.querySelectorAll('[id^="mini-chart-"], [id^="cb-"], #compareChart, #drawdownChart').forEach(el => {
+    const inst = window.echarts && echarts.getInstanceByDom(el);
+    if (inst) inst.dispose();
+  });
+}
+
+function rerenderAfterRefresh() {
+  const sec = activeSection();
+  renderOverview();
+  renderAllDetails();          // 内部按 section 可见性决定是否渲染详情图表
+  renderLongSample();
+  if (sec === 'compare') { renderReturnsMatrix(); renderCompare(); }
+  if (sec === 'holdings') renderHoldings();
+}
+
+async function checkAutoRefresh() {
+  const before = DATA_FP;
+  try {
+    await loadAllData();
+    if (!SUMMARY || !Object.keys(STRATEGY_DATA).some(k => STRATEGY_DATA[k] && STRATEGY_DATA[k].nav)) return;
+    if (DATA_FP === before) return;   // 无变化，不重绘，避免动画与实例堆积
+    disposeAllCharts();
+    rerenderAfterRefresh();
+    console.info('[auto-refresh] 检测到数据更新，已重绘全部图表：' + DATA_FP.slice(0, 80));
+  } catch (e) {
+    console.warn('[auto-refresh] 本次检查失败，保留当前数据', e);
+  }
+}
+
+function startAutoRefresh() {
+  if (REFRESH_TIMER) clearInterval(REFRESH_TIMER);
+  REFRESH_TIMER = setInterval(checkAutoRefresh, AUTO_REFRESH_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkAutoRefresh();
+  });
 }
 
 window.addEventListener('resize', () => {

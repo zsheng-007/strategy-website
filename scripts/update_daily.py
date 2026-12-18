@@ -283,9 +283,24 @@ def main():
     except Exception as e:
         record_failure('红利低波+纳指等权', e)
 
-    # 4.5 挂载「价值成长轮动策略2」静态回测快照
-    # 该策略由独立回测程序（index_prices.csv，日频比值轮动）生成，不在每日腾讯行情更新链路内。
-    # 这里只把它的 metrics 挂进 summary，避免每日更新后总览卡片与对比表丢失该策略。
+    # 4.4 价值成长轮动 · 比值信号与净值同步（2026-12-18 起接入自动更新）
+    #     脚本用与历史回测完全同一的状态机，把新交易日同时追加到
+    #     data/value_growth_ratio.json 与 data/strategies/value_growth_rotation_2.json，
+    #     因此「比值信号 → 策略净值 → 收益曲线 → 指标/矩阵/summary」全部使用最新结果。
+    #     指标不在此处手改：下方 6. 的 reconcile_metrics.run(write=True) 一律由 nav 反算。
+    #     与温度计探针同样刻意放在脚本内部（不改 .github/workflows），复用日更 CI 的
+    #     cron + 手动触发 + bot 自动提交；失败独立登记告警并保留上次数据。
+    print("\n=== 价值成长轮动：比值信号 / 策略净值自动同步 ===")
+    try:
+        import sync_ratio_signal
+        if not sync_ratio_signal.run():
+            record_failure('价值成长轮动比值信号同步', RuntimeError('护栏校验未通过，已保留上次数据'))
+    except Exception as e:
+        record_failure('价值成长轮动比值信号同步', e)
+
+    # 4.5 挂载「价值成长轮动策略2」到 summary（避免日更后总览卡片与对比表丢失该策略）
+    # 该策略净值由 4.4 的同一状态机延长；此处挂载的 metrics 会在 6. 一致性收口时
+    # 由 nav 反算覆盖，故不在此手改指标。
     vg_path = os.path.join(STRATEGY_DIR, 'value_growth_rotation_2.json')
     if os.path.exists(vg_path):
         try:
@@ -295,8 +310,8 @@ def main():
             vm['strategy_type'] = 'value_growth_rotation_2'
             if not any(m.get('strategy_type') == 'value_growth_rotation_2' for m in all_metrics):
                 all_metrics.append(vm)
-            print(f"  -> 已挂载静态策略: 价值成长轮动策略2 "
-                  f"({vm.get('start_date')} ~ {vm.get('end_date')}，未纳入日更)")
+            print(f"  -> 已挂载策略: 价值成长轮动策略2 "
+                  f"(净值末日 {vg['nav'][-1]['date']}，指标稍后由一致性收口反算)")
         except Exception as e:
             record_failure('价值成长轮动策略2 挂载', e)
 
