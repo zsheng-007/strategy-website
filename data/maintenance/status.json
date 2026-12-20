@@ -1,45 +1,64 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-20 21:56:47+0000",
-  "overall": "OK",
+  "updated_at": "2026-12-20 22:19:13+0000",
+  "overall": "WARN",
   "last_run": {
     "source": "ci",
     "tasks": [
-      "backup",
-      "cleanup"
+      "config",
+      "health",
+      "deps",
+      "security",
+      "cert"
     ],
-    "duration_s": 0.1,
+    "duration_s": 3.8,
     "counts": {
-      "OK": 5,
-      "WARN": 0,
+      "OK": 31,
+      "WARN": 3,
       "FAIL": 0,
-      "SKIP": 0
+      "SKIP": 1
     },
     "python": "3.12.16"
   },
   "tasks": {
-    "backup": {
+    "config": {
+      "status": "WARN",
+      "checks": 7,
+      "failed": [],
+      "warned": [
+        "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
+      ]
+    },
+    "health": {
+      "status": "WARN",
+      "checks": 16,
+      "failed": [],
+      "warned": [
+        "UPDATE_WARNINGS: 上次日更 1 个环节未成功: ['无行业轮动']"
+      ]
+    },
+    "deps": {
+      "status": "WARN",
+      "checks": 5,
+      "failed": [],
+      "warned": [
+        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0"
+      ]
+    },
+    "security": {
       "status": "OK",
-      "checks": 2,
+      "checks": 5,
       "failed": [],
       "warned": []
     },
-    "cleanup": {
+    "cert": {
       "status": "OK",
-      "checks": 3,
+      "checks": 2,
       "failed": [],
       "warned": []
     }
   },
   "history": [
-    {
-      "at": "2026-12-01 11:26:22+0800",
-      "overall": "OK",
-      "source": "local",
-      "statuses": {
-        "backup": "OK"
-      }
-    },
     {
       "at": "2026-12-01 11:26:22+0800",
       "overall": "WARN",
@@ -253,6 +272,18 @@
       "statuses": {
         "backup": "OK",
         "cleanup": "OK"
+      }
+    },
+    {
+      "at": "2026-12-20 22:19:13+0000",
+      "overall": "WARN",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "WARN",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
       }
     }
   ],
