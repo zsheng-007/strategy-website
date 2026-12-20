@@ -1,76 +1,37 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-19 22:03:56+0000",
-  "overall": "WARN",
+  "updated_at": "2026-12-20 21:56:47+0000",
+  "overall": "OK",
   "last_run": {
     "source": "ci",
     "tasks": [
-      "config",
-      "health",
-      "deps",
-      "security",
-      "cert"
+      "backup",
+      "cleanup"
     ],
-    "duration_s": 6.2,
+    "duration_s": 0.1,
     "counts": {
-      "OK": 31,
-      "WARN": 3,
+      "OK": 5,
+      "WARN": 0,
       "FAIL": 0,
-      "SKIP": 1
+      "SKIP": 0
     },
     "python": "3.12.16"
   },
   "tasks": {
-    "config": {
-      "status": "WARN",
-      "checks": 7,
-      "failed": [],
-      "warned": [
-        "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
-      ]
-    },
-    "health": {
-      "status": "WARN",
-      "checks": 16,
-      "failed": [],
-      "warned": [
-        "UPDATE_WARNINGS: 上次日更 1 个环节未成功: ['无行业轮动']"
-      ]
-    },
-    "deps": {
-      "status": "WARN",
-      "checks": 5,
-      "failed": [],
-      "warned": [
-        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0"
-      ]
-    },
-    "security": {
+    "backup": {
       "status": "OK",
-      "checks": 5,
+      "checks": 2,
       "failed": [],
       "warned": []
     },
-    "cert": {
+    "cleanup": {
       "status": "OK",
-      "checks": 2,
+      "checks": 3,
       "failed": [],
       "warned": []
     }
   },
   "history": [
-    {
-      "at": "2026-12-01 11:25:53+0800",
-      "overall": "WARN",
-      "source": "local",
-      "statuses": {
-        "config": "WARN",
-        "health": "WARN",
-        "deps": "WARN",
-        "security": "OK",
-        "cert": "OK"
-      }
-    },
     {
       "at": "2026-12-01 11:26:22+0800",
       "overall": "OK",
@@ -284,9 +245,24 @@
         "security": "OK",
         "cert": "OK"
       }
+    },
+    {
+      "at": "2026-12-20 21:56:47+0000",
+      "overall": "OK",
+      "source": "ci",
+      "statuses": {
+        "backup": "OK",
+        "cleanup": "OK"
+      }
     }
   ],
   "backups": [
+    {
+      "name": "data-20261220-215647.tar.gz",
+      "bytes": 122830,
+      "sha256": "a43dbfd9a9fee432354ea7e828c8c13c841a541f461aa8a7b4555e235da825de",
+      "at": "2026-12-20T21:56:47"
+    },
     {
       "name": "data-20261214-081836.tar.gz",
       "bytes": 121226,
