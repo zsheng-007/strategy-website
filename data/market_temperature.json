@@ -1323,11 +1323,11 @@
   "update_label": "望京博格 PE 分位口径转录 · 12/17 收盘",
   "price_percentile_probe": {
     "schema": "price-percentile-probe/v1",
-    "date": "2026-12-23",
+    "date": "2026-12-24",
     "vendor": "腾讯财经公开行情接口（周线，前复权优先）",
     "rule": "当前周收盘价在近十年周收盘序列中的百分位（中点法），等权平均 ×100；价格位置，非估值位置",
-    "a_share": 45.88,
-    "hk": 45.75,
+    "a_share": 46.33,
+    "hk": 45.35,
     "effective_coverage": {
       "a_share": 36,
       "hk": 6
@@ -1352,11 +1352,11 @@
       "rule": "PE(TTM) 十年分位等权（发布口径）"
     },
     "deviation_vs_reference": {
-      "a_share": -0.83,
-      "hk": 25.21
+      "a_share": -0.38,
+      "hk": 24.81
     },
     "deviation_note": "与 PE 分位发布口径显著偏离，属口径差异（价格分位在上涨后系统性偏高），两者不可比、不可互相替代。",
-    "elapsed_sec": 47.4,
+    "elapsed_sec": 53.59,
     "is_trading_day": true,
     "note": "仅作口径对照与漂移诊断，不参与 markets[].value 发布；发布口径见 method.formula。"
   }
