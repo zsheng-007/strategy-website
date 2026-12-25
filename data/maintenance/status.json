@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-24 23:26:41+0000",
+  "updated_at": "2026-12-25 23:25:22+0000",
   "overall": "FAIL",
   "last_run": {
     "source": "ci",
@@ -11,10 +11,10 @@
       "security",
       "cert"
     ],
-    "duration_s": 4.0,
+    "duration_s": 2.5,
     "counts": {
-      "OK": 30,
-      "WARN": 3,
+      "OK": 31,
+      "WARN": 2,
       "FAIL": 1,
       "SKIP": 1
     },
@@ -33,11 +33,9 @@
       "status": "FAIL",
       "checks": 16,
       "failed": [
-        "TEMP_FRESHNESS: 温度计数据日 2026-12-17，已过 5 个交易日未更新（阈值 5；需按望京博格当日参考图/技能转录更新）"
+        "TEMP_FRESHNESS: 温度计数据日 2026-12-17，已过 6 个交易日未更新（阈值 5；需把当日参考图/技能转录值写入 config/temperature_source.json 的 caliber.reference_snapshot，云端日更自动发布）"
       ],
-      "warned": [
-        "UPDATE_WARNINGS: 上次日更 1 个环节未成功: ['无行业轮动']"
-      ]
+      "warned": []
     },
     "deps": {
       "status": "WARN",
@@ -61,18 +59,6 @@
     }
   },
   "history": [
-    {
-      "at": "2026-12-08 06:26:00+0000",
-      "overall": "WARN",
-      "source": "ci",
-      "statuses": {
-        "config": "WARN",
-        "health": "OK",
-        "deps": "WARN",
-        "security": "OK",
-        "cert": "OK"
-      }
-    },
     {
       "at": "2026-12-09 04:05:33+0000",
       "overall": "WARN",
@@ -285,6 +271,18 @@
     },
     {
       "at": "2026-12-24 23:26:41+0000",
+      "overall": "FAIL",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "FAIL",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-25 23:25:22+0000",
       "overall": "FAIL",
       "source": "ci",
       "statuses": {
