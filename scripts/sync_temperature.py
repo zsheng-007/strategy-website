@@ -11,6 +11,14 @@ v2 修复（2026-12-18，口径错配）：
      且要通过与 config/temperature_source.json 的 reference_snapshot 偏差护栏；
   4. 护栏：外部基准偏差、有效覆盖度、交易日、结构自洽、幂等、无过时表述。
 
+v3 修复（2026-12-25，自动更新停摆）：
+  v2 把发布通道完全关掉后，云端每天只写 price_percentile_probe，data_as_of 与
+  markets[].value 自 12/17 起冻结，巡检 TEMP_FRESHNESS 报 FAIL。本版新增
+  「转录快照自动发布」：当 caliber.reference_snapshot.date 新于数据文件 data_as_of
+  时，自动把该 PE 分位快照发布为当期温度（完整自洽更新），之后继续写探针。
+  转录值由人工/技能写入配置一处即可，云端 CI 负责发布与提交，前端轮询自动同步；
+  不引入新工作流、不引入凭据、不改 PE 分位口径、不放宽价格分位护栏。
+
 被 scripts/update_daily.py 调用，复用 .github/workflows/daily_update.yml 已有的
 cron（交易日 15:30 CST）与 workflow_dispatch 手动触发，以及 bot 的云端自动提交。
 刻意不新增/修改任何工作流文件，避免 fine-grained token 缺 workflow 写权限的问题。
@@ -245,12 +253,137 @@ def build_json(base, va, vh, date, coverage, elapsed, us_value):
     return d, meta
 
 
-def validate(d, base, meta, date, coverage, caliber, publish):
+def data_as_of_date(base):
+    """从 data_as_of / update_time 解析当前发布日 YYYY-MM-DD，解析不出返回 ''。"""
+    import re
+    m = re.search(r'(\d{4})[-/](\d{1,2})[-/](\d{1,2})',
+                  str(base.get('data_as_of') or base.get('update_time') or ''))
+    return '%04d-%02d-%02d' % (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else ''
+
+
+def build_transcribed(base, snap, caliber, pub_date):
+    """把配置中最新的 PE 分位转录快照发布为当期温度（完整自洽更新）。
+
+    只动发布链路必要的增量字段；十年统计标注、历史观测点、示意折线形态、
+    口径说明与探针字段均保留。返回 (d, meta)，meta 供 validate 做护栏核对。
+    """
+    d = json.loads(json.dumps(base))
+    if d.get('schema') != 'market-temperature/v1' or len(d.get('markets', [])) != 3:
+        raise RuntimeError('基线 schema 异常')
+
+    keys = ('a_share', 'hk', 'us')
+    vals = {}
+    for i, k in enumerate(keys):
+        raw = snap.get(k, caliber.get('us_value') if k == 'us' else None)
+        if raw is None:
+            raise RuntimeError('转录快照缺 %s 值' % k)
+        vals[k] = round(float(raw), 2)
+    dlts = snap.get('deltas') or {}
+    prev = {k: d['markets'][i]['value'] for i, k in enumerate(keys)}
+    delta = {k: round(float(dlts.get(k, vals[k] - prev[k])), 2) for k in keys}
+    # results 中的 prev 为「上一交易日温度」，由当日值与 delta 反推，保证 prev+delta=current
+    prev_td = {k: round(vals[k] - delta[k], 2) for k in keys}
+
+    for i, k in enumerate(keys):
+        m = d['markets'][i]
+        series = m['history']['series']
+        if abs(series[-1] - m['value']) > 1e-9:
+            raise RuntimeError('%s 基线折线末点 != 卡片值，schema 异常' % k)
+        series[-1] = vals[k]
+        m['value'] = vals[k]
+        m['delta'] = delta[k]
+
+    short = pub_date[5:].replace('-', '/')
+    d['update_time'] = pub_date.replace('-', '/')
+    d['data_as_of'] = pub_date + ' 收盘'
+    d['update_label'] = '望京博格 PE 分位口径转录 · %s 收盘' % short
+    d['data_note'] = (
+        '%s 当期温度按望京博格「市场温度计」参考图口径转录：A股 37 个标的、港股 7 个标的、'
+        '美股 12 个标的的当日 PE(TTM) 近 10 年分位数等权平均（非市值加权），得 A股 %.2f° / '
+        '港股 %.2f° / 美股 %.2f°，变化为「较上一交易日」%+.2f° / %+.2f° / %+.2f°。'
+        '公开接口「近十年周收盘价分位」仅写入 price_percentile_probe 探针字段，与 PE 分位'
+        '不是同一量纲，不可直接比较。「十年温度走势」折线为按参考图轮廓重建的月频示意形态'
+        '（末点已同步为当期等权温度），真实采样点见 real_history；历史转录点不回改、不重取。'
+        % (pub_date, vals['a_share'], vals['hk'], vals['us'],
+           delta['a_share'], delta['hk'], delta['us'])
+    )
+    d['series_note'] = (
+        'history.series 为按参考图轮廓重建的月频示意形态（非真实历史温度序列），仅用于折线可视化；'
+        '真实历史采样点见 real_history（源自技能存档 temperature-history.json）。'
+        '%s 折线末点已同步为当日 PE 分位等权温度。' % pub_date
+    )
+
+    stats = json.loads(json.dumps(d['observations'][-1]['stats']))
+    obs = {
+        'date': pub_date,
+        'label': '%s 收盘（望京博格参考图 PE(TTM) 十年分位等权转录）' % short,
+        'values': dict(vals),
+        'deltas': dict(delta),
+        'stats': stats,
+        'stats_note': '十年统计（mean / ge50 / lt30）按参考图标注同步，未随示意折线重算。',
+        'note': '变化量为「较上一交易日」口径；转录快照由 config/temperature_source.json 的 '
+                'caliber.reference_snapshot 提供，云端日更自动发布。'
+    }
+    if d['observations'] and d['observations'][-1]['date'] == pub_date:
+        d['observations'][-1] = obs
+    else:
+        d['observations'].append(obs)
+
+    d['verification']['checked_at'] = pub_date
+    d['verification']['current'] = {
+        'date': pub_date,
+        'rule': '上一交易日温度 + 较上一交易日变化 = 当日温度',
+        'results': {
+            k: {'prev': prev_td[k], 'delta': delta[k],
+                'expected': round(prev_td[k] + delta[k], 2), 'actual': vals[k],
+                'consistent': abs(prev_td[k] + delta[k] - vals[k]) < 0.005}
+            for k in keys
+        },
+        'reference_check': {
+            'a_share_37_equal_weight': vals['a_share'],
+            'hk_7_equal_weight': vals['hk'],
+            'us_12_equal_weight': vals['us'],
+            'note': '按望京博格分项表「行业温度」等权平均，与卡片值一致。'
+        }
+    }
+    d['verification']['display_note'] = (
+        '%s 核对（PE 分位转录口径）：A股 %.2f%+.2f=%.2f、港股 %.2f%+.2f=%.2f、'
+        '美股 %.2f%+.2f=%.2f 自洽。' %
+        (pub_date, prev_td['a_share'], delta['a_share'], vals['a_share'],
+         prev_td['hk'], delta['hk'], vals['hk'],
+         prev_td['us'], delta['us'], vals['us'])
+    )
+
+    n_a = d['real_history']['a'][-1][2] if d.get('real_history', {}).get('a') else 37
+    n_h = d['real_history']['hk'][-1][2] if d.get('real_history', {}).get('hk') else 7
+    for key, val, n in (('a', vals['a_share'], n_a), ('hk', vals['hk'], n_h)):
+        arr = d['real_history'][key]
+        if arr and arr[-1][0] == pub_date:
+            arr[-1] = [pub_date, val, n]
+        else:
+            arr.append([pub_date, val, n])
+
+    src = d.setdefault('source', {})
+    src['transcription'] = (
+        '历史观测点（2026-12-03 及之前）为人工逐字段转录或 Wind 接口取数；'
+        '%s 当期值按望京博格参考图 PE 分位分项表转录，由 config/temperature_source.json '
+        '的 caliber.reference_snapshot 提供，云端日更自动发布。' % pub_date
+    )
+
+    return d, {'vals': vals, 'delta': delta, 'prev': prev, 'prev_td': prev_td,
+               'n_a': n_a, 'n_h': n_h, 'pub_date': pub_date}
+
+
+def validate(d, base, meta, date, coverage, caliber, publish,
+             transcribed=False, tmeta=None):
     """结构与口径校验：结构不变、delta 自洽、幂等、外部基准护栏、覆盖度护栏。"""
     errs = []
     if d['schema'] != 'market-temperature/v1' or len(d['markets']) != 3:
         errs.append('schema / markets 数量变了')
     ms = d['markets']
+    if publish and transcribed:
+        errs.append('转录发布与 --publish-price 不可同时执行（口径冲突）')
+        return errs
     if publish:
         if abs(ms[0]['value'] - meta['va']) > 1e-9 or abs(ms[1]['value'] - meta['vh']) > 1e-9:
             errs.append('卡片值与价格分位不一致')
@@ -293,13 +426,51 @@ def validate(d, base, meta, date, coverage, caliber, publish):
             if got != val:
                 errs.append('%s 未同步为 %s（实际 %s）' % (field, val, got))
     else:
-        # 探针模式：发布值必须与基线完全一致
-        for i in range(3):
-            if ms[i]['value'] != base['markets'][i]['value']:
-                errs.append('探针模式意外改动了 %s 发布值' % ms[i]['id'])
         p = d.get('price_percentile_probe') or {}
         if p.get('date') != date:
             errs.append('探针字段日期不对')
+        if transcribed and tmeta:
+            vals, pub_date = tmeta['vals'], tmeta['pub_date']
+            lim = float(caliber.get('max_transcribed_step_degrees', 8))
+            for i, k in enumerate(('a_share', 'hk', 'us')):
+                v = vals[k]
+                if not (0 <= v <= 100):
+                    errs.append('%s 转录值 %.2f 超出 0~100 度' % (k, v))
+                if ms[i]['value'] != v:
+                    errs.append('%s 卡片值与转录快照不一致' % k)
+                step = abs(v - tmeta['prev'][k])
+                if step > lim:
+                    errs.append('%s 较上次发布跳变 %.2f° > %.1f°，拒绝发布（疑似口径错配）'
+                                % (k, step, lim))
+                if abs(ms[i]['history']['series'][-1] - v) > 1e-9:
+                    errs.append('%s 折线末点 != 当日值' % ms[i]['id'])
+                for f in ('mean', 'ge50', 'lt30'):
+                    if ms[i]['history'][f] != base['markets'][i]['history'][f]:
+                        errs.append('%s 十年统计 %s 被意外重算' % (ms[i]['id'], f))
+                r = d['verification']['current']['results'][k]
+                if not r['consistent'] or r['actual'] != v:
+                    errs.append('%s delta 校验不自洽' % k)
+            for field, val in (('update_time', pub_date.replace('-', '/')),
+                               ('data_as_of', pub_date + ' 收盘'), ('checked_at', pub_date)):
+                got = d['verification'].get(field) if field == 'checked_at' else d.get(field)
+                if got != val:
+                    errs.append('%s 未同步为 %s（实际 %s）' % (field, val, got))
+            dates = [o['date'] for o in d['observations']]
+            if len(dates) != len(set(dates)):
+                errs.append('observations 出现重复日期（幂等失效）')
+            if dates[-1] != pub_date:
+                errs.append('observations 末点不是发布日')
+            if d['observations'][-1]['values'] != vals:
+                errs.append('observations 末点值与快照不一致')
+            if d['real_history']['a'][-1] != [pub_date, vals['a_share'], tmeta['n_a']]:
+                errs.append('real_history.a 末点不对')
+            if d['real_history']['hk'][-1] != [pub_date, vals['hk'], tmeta['n_h']]:
+                errs.append('real_history.hk 末点不对')
+        else:
+            # 纯探针模式：发布值必须与基线完全一致
+            for i in range(3):
+                if ms[i]['value'] != base['markets'][i]['value']:
+                    errs.append('探针模式意外改动了 %s 发布值' % ms[i]['id'])
     blob = json.dumps(d, ensure_ascii=False)
     for bad in ('未接入金融数据 MCP', '无法自动重算分位', '本组件未接入',
                 'wind-finance', 'CODEBUDDY_MCP_CONFIG'):
@@ -316,7 +487,6 @@ def run(date=None, dry_run=False, publish_price=False):
     uni = cfg['universe']
     caliber = cfg['caliber']
     us_value = float(caliber.get('us_value', 33.34))
-    mode = 'publish-price（应急覆盖）' if publish_price else 'probe（探针，不改发布值）'
     today = datetime.datetime.now(CST).date()
     date = date or today.isoformat()
     day = datetime.date.fromisoformat(date)
@@ -327,7 +497,7 @@ def run(date=None, dry_run=False, publish_price=False):
     holidays = load_holidays()
     trading = is_trading_day(day, holidays)
 
-    log('=== 温度同步 %s ｜ 模式 %s ｜ dry_run=%s ===' % (date, mode, dry_run))
+    log('=== 温度同步 %s ｜ dry_run=%s ===' % (date, dry_run))
     log('发布口径: PE(TTM) 十年分位等权（转录）；探针口径: %s 年周线价格分位'
         % win['years'])
     if not trading:
@@ -337,6 +507,28 @@ def run(date=None, dry_run=False, publish_price=False):
     if base.get('schema') != 'market-temperature/v1' or len(base.get('markets', [])) != 3:
         log('!! 基线 schema 异常，跳过更新')
         return False
+
+    # 转录快照自动发布：配置日期新于数据文件发布日时，由云端 CI 自动发布。
+    # 转录值只写 config 一处，云端负责全部自洽字段与提交，不改 PE 分位口径。
+    snap = caliber.get('reference_snapshot') or {}
+    snap_date = str(snap.get('date') or '')
+    base_date = data_as_of_date(base)
+    transcribed, pub_date = False, None
+    if caliber.get('auto_publish_transcribed') and snap_date and snap_date > base_date:
+        pub = datetime.date.fromisoformat(snap_date)
+        if pub <= day and is_trading_day(pub, holidays):
+            transcribed, pub_date = True, snap_date
+            if publish_price:
+                log('!! 存在待发布转录快照，--publish-price 已忽略（口径冲突）')
+                publish_price = False
+        else:
+            log('!! 转录快照日期 %s 非交易日或晚于运行日 %s，跳过自动发布'
+                % (snap_date, date))
+    mode = ('publish-price（应急覆盖）' if publish_price else
+            'transcribe+probe（转录快照发布 + 探针）' if transcribed else
+            'probe（探针，不改发布值）')
+    log('[模式] %s ｜ 运行日 %s ｜ 当前数据日 %s%s'
+        % (mode, date, base_date, (' ｜ 发布日 ' + pub_date) if transcribed else ''))
 
     log('[取数] A股 %d / 港股 %d 代理标的，串行 + 多域名回退'
         % (len(uni['a_share']), len(uni['hk'])))
@@ -369,18 +561,25 @@ def run(date=None, dry_run=False, publish_price=False):
     log('[护栏] 价格分位探针：A股 %.2f (%+.2f) / 港股 %.2f (%+.2f)'
         % (va, dev_a, vh, dev_h))
 
-    d = build_probe(base, va, vh, date, coverage, elapsed, caliber, trading,
+    d, tmeta = base, None
+    if transcribed:
+        log('[发布] 检测到新转录快照 %s（当前数据日 %s），自动发布 PE 分位口径'
+            % (pub_date, base_date))
+        d, tmeta = build_transcribed(d, snap, caliber, pub_date)
+    d = build_probe(d, va, vh, date, coverage, elapsed, caliber, trading,
                     sorted(set(fld_a + fld_h)))
     meta = None
     if publish_price:
         d, meta = build_json(d, va, vh, date, coverage, elapsed, us_value)
-    errs = validate(d, base, meta, date, coverage, caliber, publish_price)
+    errs = validate(d, base, meta, date, coverage, caliber, publish_price,
+                    transcribed, tmeta)
     if errs:
         log('!! 校验失败，拒绝写入：')
         for e in errs:
             log('   - ' + e)
         return False
-    log('校验 PASS：发布值未被污染 / 护栏 / 结构自洽 / 无废弃依赖表述')
+    log('校验 PASS：%s / 护栏 / 结构自洽 / 无废弃依赖表述'
+        % ('转录快照已发布且 delta 自洽' if transcribed else '发布值未被污染'))
     if dry_run:
         log('DRY RUN：未写文件')
         return True
@@ -388,8 +587,10 @@ def run(date=None, dry_run=False, publish_price=False):
         log('非交易日：未写文件')
         return True
 
-    # 探针模式：值无变化则不写，避免每日无谓提交
-    if not publish_price and base.get('price_percentile_probe') == d.get('price_percentile_probe'):
+    # 纯探针模式：值无变化则不写，避免每日无谓提交；转录/应急发布必须写。
+    changed = (publish_price or transcribed
+               or base.get('price_percentile_probe') != d.get('price_percentile_probe'))
+    if not changed:
         log('探针值与上次一致，无需写文件')
         return True
     with open(DATA_PATH, 'w', encoding='utf-8') as f:

@@ -108,6 +108,10 @@
   "caliber": {
     "publish_mode": "pe_percentile_transcribed",
     "_publish_mode_note": "发布口径固定为 PE(TTM) 十年分位等权（望京博格/技能转录），公开行情接口的价格分位只写入 price_percentile_probe 探针字段；如需临时用价格分位覆盖发布值，必须显式运行 sync_temperature.py --publish-price（默认关闭）。",
+    "auto_publish_transcribed": true,
+    "_auto_publish_note": "2026-12-25 修复：v2 只写探针、不改发布值，导致 data_as_of 与 markets[].value 自 12/17 冻结、巡检 TEMP_FRESHNESS 报 FAIL。开启后，scripts/sync_temperature.py 在云端日更中比较 reference_snapshot.date 与数据文件 data_as_of；前者更新时自动把该 PE 分位快照发布为当期温度（完整自洽更新），随后继续写探针。恢复更新只需把最新转录值写入 reference_snapshot 这一处并推送，无需改数据文件或工作流。",
+    "max_transcribed_step_degrees": 8,
+    "_transcribed_step_note": "转录发布的护栏：新值须在 0~100 度内、与上次发布值跳变不超过该阈值、delta 自洽、十年统计标注不变。PE 分位相邻交易日变化通常小于 2°，超过 8° 视为疑似口径错配并拒写。",
     "reference_snapshot": {
       "date": "2026-12-17",
       "source": "望京博格的市场温度计 2026/12/17（收盘数据 · 数据来源 Wind）分项表『行业温度』等权平均",
@@ -116,7 +120,7 @@
       "us": 33.34,
       "deltas": { "a_share": -0.17, "hk": -0.03, "us": 0.0 },
       "verification": "港股 7 项 2.28/2.80/2.85/4.31/17.24/34.85/79.46 等权=20.54；A股 37 项等权=46.71；美股 12 项 1.55/8.04/9.67/16.44/22.97/24.08/32.32/34.91/51.03/55.18/57.32/86.50 等权=33.34，均与卡片值一致。",
-      "note": "外部基准锚点，用于护栏校验；不是自动取数结果，需随参考图/技能更新手动维护。"
+      "note": "既是外部基准锚点（护栏校验），也是转录发布的唯一输入；不是自动取数结果，需随参考图/技能更新手动维护 date / a_share / hk / us / deltas。date 新于数据文件 data_as_of 时由云端日更自动发布。"
     },
     "max_publish_deviation_degrees": 5,
     "max_probe_deviation_degrees": 10,

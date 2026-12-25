@@ -458,11 +458,12 @@ def task_health(cfg, rep, log, args):
         if mt_gap >= th['stale_fail_weekdays']:
             rep.fail('health', 'TEMP_FRESHNESS',
                      f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日未更新'
-                     f'（阈值 {th["stale_fail_weekdays"]}；需按望京博格当日参考图/技能转录更新）')
+                     f'（阈值 {th["stale_fail_weekdays"]}；需把当日参考图/技能转录值写入 '
+                     f'config/temperature_source.json 的 caliber.reference_snapshot，云端日更自动发布）')
         elif mt_gap >= th['stale_warn_weekdays']:
             rep.warn('health', 'TEMP_FRESHNESS',
                      f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日'
-                     f'（警告阈值 {th["stale_warn_weekdays"]}；需按参考图/技能转录更新）')
+                     f'（警告阈值 {th["stale_warn_weekdays"]}；需更新 caliber.reference_snapshot 转录值）')
         else:
             rep.ok('health', 'TEMP_FRESHNESS',
                    f'温度计数据日 {mt_end.isoformat()}，滞后 {mt_gap} 个交易日，正常')

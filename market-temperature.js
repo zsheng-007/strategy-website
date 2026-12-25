@@ -77,6 +77,7 @@
   };
   let syncing = false;
   let lastFingerprint = '';
+  let lastProbeKey = '';
   let lastSyncAt = 0;
   let resizeBound = false;
 
@@ -91,6 +92,13 @@
     return [d.update_time, d.data_as_of, d.update_label,
             (d.method && d.method.source_note) || '', d.data_note || '']
       .concat(d.markets.map(m => m.value + '/' + m.delta)).join('|');
+  }
+
+  // 诊断探针的变化不改变发布值，不应触发卡片重绘（会打断动画与展开状态），
+  // 但需要让同步状态如实反映「已取到新的诊断结果」。
+  function probeKey(d) {
+    const p = d && d.price_percentile_probe;
+    return p ? [p.date, p.a_share, p.hk].join('/') : '';
   }
 
   // 如实展示数据来源标签，不做口径归一化。
@@ -137,8 +145,16 @@
   function pickData() {
     const inline = readInline();
     if (inline) return Promise.resolve(inline);
-    return fetchOne(SYNC.primary, SYNC.timeoutMs).then(a =>
-      a ? a : fetchOne(SYNC.fallback, SYNC.timeoutMs));
+    // 主源 raw.githubusercontent.com 可能受 CDN 缓存短暂滞后，同源备源可能已更新。
+    // 两源并行取回后按 data_as_of 择优，避免「主源返回旧值 → 前端长期不刷新」。
+    return Promise.all([
+      fetchOne(SYNC.primary, SYNC.timeoutMs),
+      fetchOne(SYNC.fallback, SYNC.timeoutMs)
+    ]).then(pair => {
+      const a = pair[0], b = pair[1];
+      if (a && b) return asOfKey(a) >= asOfKey(b) ? a : b;
+      return a || b;
+    });
   }
 
   // 可选：读取公开配置文件覆盖默认端点与轮询参数；失败静默沿用内置默认值
@@ -188,7 +204,10 @@
     btn.setAttribute('aria-label', '刷新市场温度计最新数据');
     btn.addEventListener('click', () => {
       btn.disabled = true;
-      syncLatest(true).then(() => { btn.disabled = false; });
+      Promise.resolve()
+        .then(() => syncLatest(true))
+        .catch(() => {})
+        .then(() => { btn.disabled = false; });
     });
     actions.appendChild(btn);
   }
@@ -517,6 +536,7 @@
   function applyData(d) {
     DATA = validData(d) ? d : FALLBACK;
     lastFingerprint = fingerprint(DATA);
+    lastProbeKey = probeKey(DATA);
     const root = $('marketTemperature');
     const degraded = !!(DATA && DATA.degraded);
     const asOf = DATA.data_as_of || DATA.update_time || '';
@@ -568,7 +588,8 @@
     if (syncing) return Promise.resolve(false);
     syncing = true;
     setSyncStatus('同步中…');
-    return pickData().then(d => {
+    // 包一层 Promise，确保 pickData() 的同步异常也进入 catch 并复位 syncing。
+    return Promise.resolve().then(() => pickData()).then(d => {
       syncing = false;
       lastSyncAt = Date.now();
       if (!validData(d)) {
@@ -582,7 +603,14 @@
         return false;
       }
       if (!force && fingerprint(d) === lastFingerprint) {
-        setSyncStatus('已是最新数据');
+        // 发布值未变但诊断探针已更新：只同步状态文案，不重绘卡片。
+        if (probeKey(d) !== lastProbeKey) {
+          lastProbeKey = probeKey(d);
+          setSyncStatus('已同步最新数据 · 探针 ' +
+            ((d.price_percentile_probe && d.price_percentile_probe.date) || ''));
+        } else {
+          setSyncStatus('已是最新数据');
+        }
         return false;
       }
       applyData(d);
