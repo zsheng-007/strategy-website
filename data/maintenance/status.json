@@ -1,76 +1,37 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-26 22:45:37+0000",
-  "overall": "FAIL",
+  "updated_at": "2026-12-27 22:40:19+0000",
+  "overall": "OK",
   "last_run": {
     "source": "ci",
     "tasks": [
-      "config",
-      "health",
-      "deps",
-      "security",
-      "cert"
+      "backup",
+      "cleanup"
     ],
-    "duration_s": 2.4,
+    "duration_s": 0.1,
     "counts": {
-      "OK": 31,
-      "WARN": 2,
-      "FAIL": 1,
-      "SKIP": 1
+      "OK": 5,
+      "WARN": 0,
+      "FAIL": 0,
+      "SKIP": 0
     },
     "python": "3.12.16"
   },
   "tasks": {
-    "config": {
-      "status": "WARN",
-      "checks": 7,
-      "failed": [],
-      "warned": [
-        "NOTIFY_CHANNEL: 未配置 NOTIFY_WEBHOOK，告警将只写日志与工作流注解（建议在仓库 Secrets 中设置）"
-      ]
-    },
-    "health": {
-      "status": "FAIL",
-      "checks": 16,
-      "failed": [
-        "TEMP_FRESHNESS: 温度计数据日 2026-12-17，已过 6 个交易日未更新（阈值 5；需把当日参考图/技能转录值写入 config/temperature_source.json 的 caliber.reference_snapshot，云端日更自动发布）"
-      ],
-      "warned": []
-    },
-    "deps": {
-      "status": "WARN",
-      "checks": 5,
-      "failed": [],
-      "warned": [
-        "CDN_echarts: echarts 首页引用 5.5.0，npm 最新 6.1.0"
-      ]
-    },
-    "security": {
-      "status": "OK",
-      "checks": 5,
-      "failed": [],
-      "warned": []
-    },
-    "cert": {
+    "backup": {
       "status": "OK",
       "checks": 2,
+      "failed": [],
+      "warned": []
+    },
+    "cleanup": {
+      "status": "OK",
+      "checks": 3,
       "failed": [],
       "warned": []
     }
   },
   "history": [
-    {
-      "at": "2026-12-10 08:15:34+0000",
-      "overall": "FAIL",
-      "source": "ci",
-      "statuses": {
-        "config": "WARN",
-        "health": "FAIL",
-        "deps": "WARN",
-        "security": "OK",
-        "cert": "OK"
-      }
-    },
     {
       "at": "2026-12-11 09:42:55+0000",
       "overall": "FAIL",
@@ -292,9 +253,24 @@
         "security": "OK",
         "cert": "OK"
       }
+    },
+    {
+      "at": "2026-12-27 22:40:19+0000",
+      "overall": "OK",
+      "source": "ci",
+      "statuses": {
+        "backup": "OK",
+        "cleanup": "OK"
+      }
     }
   ],
   "backups": [
+    {
+      "name": "data-20261227-224019.tar.gz",
+      "bytes": 123630,
+      "sha256": "6648c69ed4be4e185e06af900e49ca1ac0d0febdc8fb7c0f2ac1054a03170d4c",
+      "at": "2026-12-27T22:40:19"
+    },
     {
       "name": "data-20261220-215647.tar.gz",
       "bytes": 122830,
