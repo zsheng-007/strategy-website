@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-12-25 15:53:08",
+  "update_time": "2026-12-28 18:32:13",
   "etfs": {
     "512040": {
       "name": "价值ETF",
@@ -32,47 +32,47 @@
   "strategies": [
     {
       "name": "动量轮动",
-      "total_return": -11.31,
-      "annual_return": -8.99,
+      "total_return": -10.32,
+      "annual_return": -8.17,
       "max_drawdown": -49.49,
-      "sharpe": -0.158,
-      "calmar": -0.182,
-      "win_rate": 52.65,
-      "volatility": 34.55,
+      "sharpe": -0.132,
+      "calmar": -0.165,
+      "win_rate": 52.8,
+      "volatility": 34.51,
       "start_date": "2025-08-28",
-      "end_date": "2026-12-25",
-      "trading_days": 321,
-      "sample_days": 322,
+      "end_date": "2026-12-28",
+      "trading_days": 322,
+      "sample_days": 323,
       "strategy_type": "momentum"
     },
     {
       "name": "等权再平衡",
-      "total_return": 0.94,
-      "annual_return": 0.74,
+      "total_return": 1.33,
+      "annual_return": 1.04,
       "max_drawdown": -32.53,
-      "sharpe": 0.08,
-      "calmar": 0.023,
-      "win_rate": 50.78,
-      "volatility": 25.83,
+      "sharpe": 0.091,
+      "calmar": 0.032,
+      "win_rate": 50.93,
+      "volatility": 25.79,
       "start_date": "2025-08-28",
-      "end_date": "2026-12-25",
-      "trading_days": 321,
-      "sample_days": 322,
+      "end_date": "2026-12-28",
+      "trading_days": 322,
+      "sample_days": 323,
       "strategy_type": "equal_weight"
     },
     {
       "name": "相对强弱动态配比",
-      "total_return": -10.61,
-      "annual_return": -8.43,
+      "total_return": -9.85,
+      "annual_return": -7.79,
       "max_drawdown": -45.72,
-      "sharpe": -0.205,
-      "calmar": -0.184,
-      "win_rate": 52.65,
-      "volatility": 30.31,
+      "sharpe": -0.183,
+      "calmar": -0.17,
+      "win_rate": 52.8,
+      "volatility": 30.27,
       "start_date": "2025-08-28",
-      "end_date": "2026-12-25",
-      "trading_days": 321,
-      "sample_days": 322,
+      "end_date": "2026-12-28",
+      "trading_days": 322,
+      "sample_days": 323,
       "strategy_type": "relative_strength"
     },
     {
@@ -142,15 +142,32 @@
   ],
   "data_range": {
     "start": "2016-10-31",
-    "end": "2026-12-25",
-    "trading_days": 2469,
+    "end": "2026-12-28",
+    "trading_days": 2470,
     "note": "全部策略净值日期并集；各策略起点不同，见各自详情页"
   },
   "rebalance_freq": "周频（每周五）",
   "momentum_lookback": "4周",
   "transaction_cost": "0.1%",
-  "update_warnings": [],
-  "update_warnings_count": 0,
+  "update_warnings": [
+    {
+      "stage": "无行业轮动",
+      "error": "RuntimeError: sh588080 中间年份缺口 [2023, 2024, 2025, 2026] 补拉失败，拒绝写入不完整历史（会导致回测起点漂移、指标失真）"
+    },
+    {
+      "stage": "多元配置",
+      "error": "RuntimeError: sz159915 中间年份缺口 [2020, 2021, 2022, 2023, 2024, 2026] 补拉失败，拒绝写入不完整历史（会导致回测起点漂移、指标失真）"
+    },
+    {
+      "stage": "红利低波+纳指等权",
+      "error": "RuntimeError: sh512890 腾讯接口连续 2 个年度分段返回空（已轮询 3 个域名），判定整体不可用"
+    },
+    {
+      "stage": "价值成长轮动比值信号同步",
+      "error": "RuntimeError: 护栏校验未通过，已保留上次数据"
+    }
+  ],
+  "update_warnings_count": 4,
   "strategy_count": 7,
   "metrics_basis": "全部指标由 data/strategies/*.json 的 nav 净值序列按统一口径反算（n=len(nav)-1 个日收益，252 交易日年化，rf=2%/252，样本标准差 ddof=1）；图线与指标共用同一序列，见 scripts/metrics_from_nav.py。"
 }
