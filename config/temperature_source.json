@@ -1,7 +1,7 @@
 {
   "schema": "temperature-source/v1",
-  "version": 2,
-  "_comment": "市场温度计数据源与口径配置。v2 修复（2026-12-18）：明确区隔『发布口径』与『探针口径』——发布口径为望京博格市场温度计的 PE(TTM) 近十年分位等权（转录/技能取数），公开行情接口只提供『近十年周收盘价分位』，仅作诊断探针，不再写入 markets[].value，避免用价格分位冒充估值分位造成系统性偏差。",
+  "version": 3,
+  "_comment": "市场温度计数据源与口径配置。v3（2026-12-29）：发布口径改为全自动蛋卷基金指数估值 PE 百分位等权（A股28/港股7/美股2个指数），不再依赖望京博格参考图人工转录；与 v2 转录口径存在标的池差异，2026-12-29 起为新口径序列，历史转录点保留不回改。腾讯价格分位仍仅作探针。",
 
   "publisher": {
     "name": "志胜投资策略网站 · 市场温度计",
@@ -106,9 +106,9 @@
   },
 
   "caliber": {
-    "publish_mode": "pe_percentile_transcribed",
-    "_publish_mode_note": "发布口径固定为 PE(TTM) 十年分位等权（望京博格/技能转录），公开行情接口的价格分位只写入 price_percentile_probe 探针字段；如需临时用价格分位覆盖发布值，必须显式运行 sync_temperature.py --publish-price（默认关闭）。",
-    "auto_publish_transcribed": true,
+    "publish_mode": "danjuan_pe_percentile_auto",
+    "_publish_mode_note": "v3 自动发布：scripts/sync_temperature.py 每日从蛋卷基金公开指数估值接口取各指数 PE 与 PE 历史百分位（pe_percentile，0~1），按下方 auto_pe.universes 等权平均 ×100 为温度。标的池与望京博格 37/7/12 转录口径不同，数值不可直接拼接比较；首日 delta 记 0，后续 delta 为较上一自动采样点。",
+    "auto_publish_transcribed": false,
     "_auto_publish_note": "2026-12-25 修复：v2 只写探针、不改发布值，导致 data_as_of 与 markets[].value 自 12/17 冻结、巡检 TEMP_FRESHNESS 报 FAIL。开启后，scripts/sync_temperature.py 在云端日更中比较 reference_snapshot.date 与数据文件 data_as_of；前者更新时自动把该 PE 分位快照发布为当期温度（完整自洽更新），随后继续写探针。恢复更新只需把最新转录值写入 reference_snapshot 这一处并推送，无需改数据文件或工作流。",
     "max_transcribed_step_degrees": 8,
     "_transcribed_step_note": "转录发布的护栏：新值须在 0~100 度内、与上次发布值跳变不超过该阈值、delta 自洽、十年统计标注不变。PE 分位相邻交易日变化通常小于 2°，超过 8° 视为疑似口径错配并拒写。",
@@ -132,6 +132,59 @@
     "us_note": "美股 12 标的无公开 PE 分位数据源，维持望京博格 2026/12/17 分项表转录值 33.34（12 项等权）；变化为较上一交易日 -0.00°。此前硬编码 41.58 为 12/01 旧转录值，已废弃。",
     "history_series_note": "十年走势折线为示意形态，history.mean / ge50 / lt30 为参考图十年统计标注，禁止按 series 重算；历史转录点不回改、不重取。",
     "incremental_fields": ["update_time", "data_as_of", "update_label", "data_note", "disclaimer", "series_note", "method.source_note", "method.skill", "source", "markets[0..2].value", "markets[0..2].delta", "markets[0..2].history.series[-1]", "observations[]", "verification", "real_history.a/hk 末点", "price_percentile_probe"],
+    "auto_pe": {
+        "vendor": "蛋卷基金指数估值中心（公开接口，无需密钥）",
+        "endpoint": "https://danjuanfunds.com/djapi/index_eva/dj",
+        "field": "pe_percentile（当前 PE 在该指数历史序列中的百分位，0~1；begin_at 为序列起始日，多数始于 2016-09）",
+        "min_coverage_ratio": 0.8,
+        "max_age_days": 7,
+        "universes": {
+            "a_share": [
+                "SH000016",
+                "SH000010",
+                "SH000300",
+                "SH000852",
+                "SH000903",
+                "SH000905",
+                "SZ399001",
+                "SZ399006",
+                "SZ399317",
+                "SZ399330",
+                "SH000827",
+                "SH000932",
+                "SH000978",
+                "SH000989",
+                "SH000991",
+                "SH000993",
+                "SZ399396",
+                "SZ399417",
+                "SZ399812",
+                "SZ399967",
+                "SZ399971",
+                "SZ399975",
+                "SZ399986",
+                "SZ399989",
+                "SZ399997",
+                "SZ399998",
+                "CSI930652",
+                "SH000170"
+            ],
+            "hk": [
+                "HKHSI",
+                "HKHSCEI",
+                "HKHSTECH",
+                "HSFML25",
+                "SPHCMSHP",
+                "CSIH30533",
+                "CSIH11136"
+            ],
+            "us": [
+                "SP500",
+                "NDX"
+            ]
+        },
+        "_universe_note": "A股为蛋卷覆盖的宽基+行业/主题指数（剔除风格/红利类 ttype=2 以免与宽基重复计权，剔除 2019 年后起始的短历史指数与 PE<=0 指数如国证地产）；港股含恒生/国企/恒生科技/香港大盘/香港中小/中概互联50/中国互联；美股仅标普500+纳指100 两个宽基。恒生科技序列始于 2020-07，分位窗口短于十年，已在数据文件注明。"
+    },
     "protected_fields": ["schema", "method.formula", "method.formula_note", "method.universe_a", "method.universe_other", "method.window", "method.range", "method.thresholds", "method.rules", "markets[].history.mean", "markets[].history.ge50", "markets[].history.lt30", "real_history 历史点"]
   }
 }

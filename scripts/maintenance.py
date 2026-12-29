@@ -446,8 +446,9 @@ def task_health(cfg, rep, log, args):
         rep.fail('health', 'FRESHNESS', 'summary.json 缺 data_range.end')
 
     # 7b) 市场温度计新鲜度（独立于 summary.json 的转录取数链路）
-    # 背景：当期温度为望京博格参考图 PE(TTM) 十年分位等权转录，需按每日参考图/技能维护；
-    # 公开行情接口仅作价格分位探针（scripts/sync_temperature.py 探针模式），不参与发布。
+    # 背景：v3 起当期温度由蛋卷基金指数估值 PE 百分位全自动发布
+    # （scripts/sync_temperature.py，标的池见 config/temperature_source.json caliber.auto_pe）；
+    # 腾讯公开行情接口仅作价格分位探针，不参与发布。
     # 只看 summary.json 的 FRESHNESS 会漏检该组件停更，故单独校验 data_as_of。
     mt = read_json(os.path.join(ROOT, 'data', 'market_temperature.json'), {}) or {}
     mt_raw = str(mt.get('data_as_of') or mt.get('update_time') or '')
@@ -458,12 +459,12 @@ def task_health(cfg, rep, log, args):
         if mt_gap >= th['stale_fail_weekdays']:
             rep.fail('health', 'TEMP_FRESHNESS',
                      f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日未更新'
-                     f'（阈值 {th["stale_fail_weekdays"]}；需把当日参考图/技能转录值写入 '
-                     f'config/temperature_source.json 的 caliber.reference_snapshot，云端日更自动发布）')
+                     f'（阈值 {th["stale_fail_weekdays"]}；自动取数可能已停摆，'
+                     f'请查日更 workflow 中 sync_temperature 的蛋卷接口取数日志）')
         elif mt_gap >= th['stale_warn_weekdays']:
             rep.warn('health', 'TEMP_FRESHNESS',
                      f'温度计数据日 {mt_end.isoformat()}，已过 {mt_gap} 个交易日'
-                     f'（警告阈值 {th["stale_warn_weekdays"]}；需更新 caliber.reference_snapshot 转录值）')
+                     f'（警告阈值 {th["stale_warn_weekdays"]}；请留意自动取数是否正常）')
         else:
             rep.ok('health', 'TEMP_FRESHNESS',
                    f'温度计数据日 {mt_end.isoformat()}，滞后 {mt_gap} 个交易日，正常')

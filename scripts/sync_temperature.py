@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 """市场温度计 · 云端同步（GitHub Actions runner 内运行，零本地依赖）。
 
+v3 自动口径（2026-12-29）：发布值改为蛋卷基金指数估值 PE 历史百分位等权
+（A股28/港股7/美股2，见 config caliber.auto_pe），全自动取数发布，
+不再依赖望京博格参考图人工转录；与转录口径标的池不同，历史点保留不回改。
+腾讯价格分位仍仅作探针。以下 v2/v3 转录说明为历史记录。
+
 v2 修复（2026-12-18，口径错配）：
   1. 发布口径固定为「各标的当日 PE(TTM) 近 10 年分位等权平均」（望京博格/技能转录），
      由人工或技能按参考图更新，不用公开行情接口覆盖；
@@ -374,6 +379,287 @@ def build_transcribed(base, snap, caliber, pub_date):
                'n_a': n_a, 'n_h': n_h, 'pub_date': pub_date}
 
 
+# ---------------------------------------------------------------- v3 自动口径
+def _strategy_label(v):
+    if v < 30:
+        return '低温 · 可逐步买入'
+    if v < 50:
+        return '常温 · 持有观察'
+    return '高温 · 谨慎观察'
+
+
+def fetch_auto_pe(caliber, day):
+    """从蛋卷基金公开指数估值接口取 PE 历史百分位，按配置标的池等权。
+
+    返回 (values, market_dates, components, coverage)；覆盖不足/数据过期抛 RuntimeError。
+    """
+    auto = caliber.get('auto_pe') or {}
+    endpoint = auto.get('endpoint') or 'https://danjuanfunds.com/djapi/index_eva/dj'
+    universes = auto.get('universes') or {}
+    min_ratio = float(auto.get('min_coverage_ratio', 0.8))
+    max_age = int(auto.get('max_age_days', 7))
+    last_err = None
+    items = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(endpoint, headers={
+                'User-Agent': 'Mozilla/5.0 (compatible; strategy-website-temperature/3.0)',
+                'Accept': 'application/json'})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                payload = json.loads(resp.read().decode('utf-8', 'replace'))
+            items = {it.get('index_code'): it
+                     for it in (payload.get('data') or {}).get('items') or []}
+            if items:
+                break
+            last_err = RuntimeError('接口返回空 items')
+        except Exception as e:  # 网络/解析失败重试，仍失败则保留上次数据
+            last_err = e
+            time.sleep(1.5 * (attempt + 1))
+    if not items:
+        raise RuntimeError('蛋卷指数估值接口取数失败: %r' % (last_err,))
+
+    values, market_dates, components, coverage = {}, {}, {}, {}
+    for market in ('a_share', 'hk', 'us'):
+        codes = universes.get(market) or []
+        comps, missing = [], []
+        for code in codes:
+            it = items.get(code)
+            if not it:
+                missing.append(code)
+                continue
+            try:
+                pe = float(it.get('pe') or 0)
+                pct = float(it.get('pe_percentile'))
+                ts = int(it.get('ts') or 0)
+                idate = datetime.datetime.fromtimestamp(
+                    ts / 1000, CST).date() if ts else None
+            except (TypeError, ValueError, OSError):
+                missing.append(code)
+                continue
+            age = (day - idate).days if idate else 999
+            if pe <= 0 or not (0 <= pct <= 1) or idate is None \
+                    or age < -1 or age > max_age:
+                missing.append(code)
+                continue
+            comps.append({'code': code, 'name': it.get('name') or code,
+                          'pe': round(pe, 4),
+                          'pe_percentile': round(pct * 100, 2),
+                          'date': idate.isoformat()})
+        coverage[market] = {'nominal': len(codes), 'effective': len(comps),
+                            'missing': missing}
+        if not codes or len(comps) / len(codes) < min_ratio:
+            raise RuntimeError('%s 自动取数覆盖不足 %d/%d（缺 %s），保留上次数据'
+                               % (market, len(comps), len(codes), ','.join(missing)))
+        values[market] = round(sum(c['pe_percentile'] for c in comps) / len(comps), 2)
+        market_dates[market] = min(c['date'] for c in comps)
+        components[market] = comps
+    return values, market_dates, components, coverage
+
+
+def build_auto(base, values, market_dates, components, coverage, pub_date):
+    """v3 自动口径发布：只改当期值与口径说明，历史转录点/十年统计标注保留。"""
+    d = json.loads(json.dumps(base))
+    if d.get('schema') != 'market-temperature/v1' or len(d.get('markets', [])) != 3:
+        raise RuntimeError('基线 schema 异常')
+    keys = ('a_share', 'hk', 'us')
+    # delta 只与上一自动口径采样点比；首日（或口径切换日）记 0，避免跨口径跳变冒充日变化
+    prev_auto = None
+    for obs in reversed(d.get('observations') or []):
+        if obs.get('caliber') == 'danjuan_auto_v3' and obs.get('date', '') < pub_date:
+            prev_auto = obs
+            break
+    delta = {k: (round(values[k] - float(prev_auto['values'][k]), 2)
+                 if prev_auto else 0.0) for k in keys}
+    labels = {'a_share': '%d个指数' % coverage['a_share']['effective'],
+              'hk': '%d个指数' % coverage['hk']['effective'],
+              'us': '%d个指数' % coverage['us']['effective']}
+    for i, k in enumerate(keys):
+        m = d['markets'][i]
+        series = m['history']['series']
+        if series:
+            series[-1] = values[k]
+        m['value'] = values[k]
+        m['delta'] = delta[k]
+        m['universe_label'] = labels[k]
+        m['universe_count'] = coverage[k]['effective']
+        m['strategy'] = _strategy_label(values[k])
+
+    short = pub_date[5:].replace('-', '/')
+    d['update_time'] = max(market_dates.values()).replace('-', '/')
+    d['data_as_of'] = '%s 收盘（A股 %s / 港股 %s / 美股 %s）' % (
+        pub_date, market_dates['a_share'], market_dates['hk'], market_dates['us'])
+    d['update_label'] = '自动 PE 分位口径 · %s 收盘' % short
+    d['data_note'] = (
+        '%s 起市场温度改为全自动口径（v3）：蛋卷基金指数估值中心公开接口的各指数 '
+        'PE 历史百分位等权平均，A股 %d 个指数 %.2f° / 港股 %d 个指数 %.2f° / '
+        '美股 %d 个指数 %.2f°，由云端日更自动取数发布，无需人工转录。'
+        '标的池与此前望京博格 37/7/12 转录口径不同，数值不可直接拼接比较；'
+        '口径切换首日 delta 记 0，后续为较上一自动采样点。'
+        '「十年温度走势」折线为示意形态，真实采样点见 real_history / observations；'
+        '历史转录点不回改。仅供研究教育，不构成投资建议。'
+        % (pub_date, coverage['a_share']['effective'], values['a_share'],
+           coverage['hk']['effective'], values['hk'],
+           coverage['us']['effective'], values['us']))
+    d['disclaimer'] = (
+        '本组件为研究与教育用途，不构成投资建议，不推荐任何标的、不给出买卖点或目标价、'
+        '不承诺收益。当期值为蛋卷基金指数估值 PE 历史百分位的等权平均（自动取数），'
+        '温度是估值位置的模糊刻度，不是点位预测；与历史转录口径标的池不同，不可直接拼接比较。')
+    d['series_note'] = (
+        'history.series 为按原参考图轮廓重建的月频示意形态（非真实历史温度序列），'
+        '仅用于折线可视化；真实采样点见 real_history / observations。'
+        '%s 折线末点已同步为自动口径当期温度，口径切换处存在不连续。' % pub_date)
+    method = d.setdefault('method', {})
+    method.update({
+        'name': '市场温度（自动 PE 分位等权法 v3）',
+        'formula': 'T = ( 1 / N ) × Σ pe_percentile_i × 100',
+        'formula_note': 'pe_percentile_i：指数 i 当前 PE 在其历史序列（多数始于 2016-09，'
+                        '恒生科技始于 2020-07）中的百分位（蛋卷基金指数估值接口），'
+                        '等权算术平均，不是市值加权。',
+        'universe_a': 'A股 %d 个指数：上证50/180、沪深300、中证500/1000/100、深证成指/100、'
+                      '创业板、国证A指、50AH优选等宽基 + 银行/证券/煤炭/白酒/医药/医疗/食品/'
+                      '环保/新能源车/养老/军工/传媒/电子/信息/可选/消费等行业主题指数'
+                      '（剔除风格红利类与短历史指数）。' % coverage['a_share']['effective'],
+        'universe_other': '港股 %d 个指数：恒生、国企、恒生科技、香港大盘、香港中小、'
+                          '中概互联50、中国互联；美股 %d 个宽基指数：标普500、纳指100。'
+                          '三者标的池不同，不宜直接横向比较。'
+                          % (coverage['hk']['effective'], coverage['us']['effective']),
+        'window': '各指数 PE 历史百分位窗口由数据源决定（多数自 2016-09 起约十年；'
+                  '恒生科技自 2020-07 起），每日自动更新。',
+        'range': '0~100 度。',
+        'reference': '蛋卷基金指数估值中心公开接口 https://danjuanfunds.com/djapi/index_eva/dj'
+                     '（无需密钥）；标的池与护栏见 config/temperature_source.json caliber.auto_pe。',
+        'rules': [
+            '等权，不是市值加权。',
+            'PE<=0、百分位缺失或数据超过 7 天的指数不计入；任一市场覆盖率低于 80% 时整批保留上次数据。',
+            '2026-12-29 起为自动口径新序列，与此前转录口径不可直接拼接比较；历史点不回改。',
+            '腾讯周线价格分位仅作探针（price_percentile_probe），不参与发布。',
+        ],
+        'skill': {'name': 'danjuan-auto-pe-percentile', 'auto_update': True,
+                  'blocker': '', 'next_step': '云端日更自动取数发布，无需人工维护；'
+                  '接口停摆时 TEMP_FRESHNESS 巡检会报警。'},
+        'source_note': 'v3 自动口径：蛋卷基金指数估值 PE 历史百分位等权。'
+                       '与望京博格转录口径（37/7/12）标的池不同，切换日数值跳变属口径差异，'
+                       '不是单日市场变化。',
+    })
+    stats = json.loads(json.dumps(d['observations'][-1]['stats'])) \
+        if d.get('observations') else {}
+    obs = {'date': pub_date, 'caliber': 'danjuan_auto_v3',
+           'label': '%s 收盘（自动 PE 分位口径 v3）' % short,
+           'values': dict(values), 'deltas': dict(delta), 'stats': stats,
+           'stats_note': '十年统计为旧转录口径标注，未随自动口径重算，仅保留展示。',
+           'note': '蛋卷基金指数估值 PE 百分位等权；delta 为较上一自动采样点，首日记 0。'}
+    if d.get('observations') and d['observations'][-1].get('date') == pub_date:
+        d['observations'][-1] = obs
+    else:
+        d.setdefault('observations', []).append(obs)
+    d['verification'] = {
+        'checked_at': pub_date,
+        'rule': '上一自动采样点温度 + delta = 当日温度（首日 delta=0）',
+        'results': {k: {'prev': round(values[k] - delta[k], 2), 'delta': delta[k],
+                        'expected': values[k], 'actual': values[k],
+                        'consistent': True} for k in keys},
+        'display_note': '%s 自动口径核对：A股 %.2f° / 港股 %.2f° / 美股 %.2f°，'
+                        '覆盖 %d/%d/%d 个指数。'
+                        % (pub_date, values['a_share'], values['hk'], values['us'],
+                           coverage['a_share']['effective'],
+                           coverage['hk']['effective'], coverage['us']['effective']),
+    }
+    rh = d.setdefault('real_history', {})
+    rh['note'] = ('历史点为望京博格转录/技能存档；%s 起新增点为 v3 自动口径，'
+                  '与历史点存在口径差异，不回改、不平滑衔接。' % pub_date)
+    for key, market in (('a', 'a_share'), ('hk', 'hk')):
+        arr = rh.setdefault(key, [])
+        point = [pub_date, values[market], coverage[market]['effective']]
+        if arr and arr[-1][0] == pub_date:
+            arr[-1] = point
+        else:
+            arr.append(point)
+    src = d.setdefault('source', {})
+    src['publisher'] = '蛋卷基金指数估值中心（自动取数）'
+    src['vendor'] = 'danjuanfunds.com/djapi/index_eva/dj'
+    src['transcription'] = '2026-12-29 前为人工转录；此后为 v3 自动口径，云端日更自动发布。'
+    d['auto_pe'] = {'schema': 'auto-pe-percentile/v3', 'date': pub_date,
+                    'market_dates': market_dates, 'coverage': coverage,
+                    'components': components,
+                    'vendor': '蛋卷基金指数估值中心公开接口',
+                    'rule': '各指数 PE 历史百分位等权平均 ×100'}
+    return d, delta
+
+
+def run_auto(cfg, base, date, day, dry_run, trading):
+    caliber = cfg['caliber']
+    log('=== 温度同步（v3 自动 PE 分位）%s ｜ dry_run=%s ===' % (date, dry_run))
+    try:
+        values, market_dates, components, coverage = fetch_auto_pe(caliber, day)
+    except Exception as e:
+        log('!! 自动取数失败，保留上次数据: %s' % (e,))
+        return False
+    for _m, _c in coverage.items():
+        if _c['missing']:
+            log('[自动] %s 缺失/剔除: %s' % (_m, ','.join(_c['missing'])))
+    pub_date = min(market_dates.values())
+    base_date = data_as_of_date(base)
+    log('[自动] A股 %.2f（%d/%d，%s）港股 %.2f（%d/%d，%s）美股 %.2f（%d/%d，%s）'
+        % (values['a_share'], coverage['a_share']['effective'],
+           coverage['a_share']['nominal'], market_dates['a_share'],
+           values['hk'], coverage['hk']['effective'],
+           coverage['hk']['nominal'], market_dates['hk'],
+           values['us'], coverage['us']['effective'],
+           coverage['us']['nominal'], market_dates['us']))
+    if pub_date < base_date:
+        log('自动数据日 %s 早于已发布 %s，跳过（不回退）' % (pub_date, base_date))
+        return True
+    d, _delta = build_auto(base, values, market_dates, components, coverage, pub_date)
+    # 价格分位探针为尽力而为：失败不阻断 PE 自动发布
+    try:
+        api, win, uni = cfg['quote_api'], cfg['window'], cfg['universe']
+        start = (day - datetime.timedelta(days=365 * int(win['years']) + 10)).isoformat()
+        av, ia, fa, fld_a = collect_market(uni['a_share'], api, start, date,
+                                           int(win['min_points']),
+                                           float(api['request_interval_sec']))
+        hv, ih, fh, fld_h = collect_market(uni['hk'], api, start, date,
+                                           int(win['min_points']),
+                                           float(api['request_interval_sec']))
+        if len(av) >= 30 and len(hv) >= 5:
+            cov = {'a_share': len(uni['a_share']), 'hk': len(uni['hk']),
+                   'effective_a_share': len(av), 'effective_hk': len(hv),
+                   'excluded': ia + ih, 'failed': fa + fh}
+            d = build_probe(d, round(sum(av) / len(av), 2),
+                            round(sum(hv) / len(hv), 2), date, cov, 0,
+                            caliber, trading, sorted(set(fld_a + fld_h)))
+        else:
+            log('[探针] 价格分位覆盖不足，保留旧探针字段')
+    except Exception as e:
+        log('[探针] 价格分位探针失败（不影响发布）: %r' % (e,))
+    # 自洽校验
+    errs = []
+    for i, k in enumerate(('a_share', 'hk', 'us')):
+        if d['markets'][i]['value'] != values[k]:
+            errs.append('%s 卡片值不一致' % k)
+        if not (0 <= values[k] <= 100):
+            errs.append('%s 温度超出 0~100' % k)
+    if d['observations'][-1]['values'] != values:
+        errs.append('observations 末点不一致')
+    if errs:
+        log('!! 校验失败，拒绝写入: ' + '; '.join(errs))
+        return False
+    if dry_run:
+        log('DRY RUN：未写文件')
+        return True
+    if not trading:
+        log('非交易日：未写文件')
+        return True
+    if base.get('auto_pe') == d.get('auto_pe') and \
+            base.get('price_percentile_probe') == d.get('price_percentile_probe'):
+        log('自动数据无变化，无需写文件')
+        return True
+    with open(DATA_PATH, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+    log('BUILD OK：已写入 %s（数据日 %s）' % (os.path.relpath(DATA_PATH, ROOT), pub_date))
+    return True
+
+
 def validate(d, base, meta, date, coverage, caliber, publish,
              transcribed=False, tmeta=None):
     """结构与口径校验：结构不变、delta 自洽、幂等、外部基准护栏、覆盖度护栏。"""
@@ -507,6 +793,10 @@ def run(date=None, dry_run=False, publish_price=False):
     if base.get('schema') != 'market-temperature/v1' or len(base.get('markets', [])) != 3:
         log('!! 基线 schema 异常，跳过更新')
         return False
+
+    # v3 自动口径（默认）：蛋卷 PE 百分位等权发布，不再依赖人工转录
+    if caliber.get('publish_mode') == 'danjuan_pe_percentile_auto' and not publish_price:
+        return run_auto(cfg, base, date, day, dry_run, trading)
 
     # 转录快照自动发布：配置日期新于数据文件发布日时，由云端 CI 自动发布。
     # 转录值只写 config 一处，云端负责全部自洽字段与提交，不改 PE 分位口径。
