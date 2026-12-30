@@ -16,15 +16,19 @@ jobs:
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 全历史检出，提交步 push 防撞的 rebase 需要共同祖先
 
       - name: 安装 Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          # 与维护巡检统一 3.12：requirements.txt 锁定的 numpy 2.5.5 要求
+          # Python >=3.12，原 3.11 装不了锁版本、只能裸装最新版（口径漂移风险）。
+          python-version: '3.12'
 
       - name: 安装依赖
         run: |
-          pip install pandas numpy requests
+          pip install -r requirements.txt
 
       - name: 检查是否为A股交易日
         id: check_trading_day
@@ -58,7 +62,21 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "📊 日频数据更新 $(date -u '+%Y-%m-%d %H:%M') UTC"
-            git push
+            # 防撞：运行期间 main 若被手动推送前进，裸 push 会被 non-fast-forward
+            # 拒绝、整轮数据丢失（2026-12-30 00:43 曾因此失败）。rebase 后重试，
+            # 最多 3 次；数据文件冲突时以本次日更结果为准（-X theirs 在 rebase 中
+            # 指被 rebase 的提交，即本次提交）。
+            for attempt in 1 2 3; do
+              if git push; then
+                break
+              fi
+              if [ "$attempt" = "3" ]; then
+                echo "::error::git push 重试 3 次仍失败"
+                exit 1
+              fi
+              echo "push 被拒（main 可能已前进），rebase 后重试（第 $attempt 次）"
+              git pull --rebase -X theirs origin main
+            done
           fi
 
       - name: 触发GitHub Pages部署
