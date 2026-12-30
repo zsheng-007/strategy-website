@@ -95,7 +95,8 @@ def _ordered_domains(domains):
 
 def _fetch_kline_segment(symbol, start_date, end_date, adjust, domains, retry=2):
     """拉取单段K线（腾讯API单次上限约640条，超过会截断）"""
-    for i in range(max(retry, 3)):
+    rounds = max(retry, 4)   # 2026-12-31 加固：分段重试 3 轮 → 4 轮
+    for i in range(rounds):
         for domain in _ordered_domains(domains):
             url = f'https://{domain}/appstock/app/fqkline/get?param={symbol},day,{start_date},{end_date},640,{adjust}'
             try:
@@ -121,7 +122,8 @@ def _fetch_kline_segment(symbol, start_date, end_date, adjust, domains, retry=2)
             except Exception:
                 continue
             time.sleep(0.8)
-        time.sleep(1.5 * (i + 1))    # 指数退避，避免接口频控直接返回空
+        if i < rounds - 1:
+            time.sleep(min(20.0, 2.0 ** (i + 1)))  # 指数退避 2s→4s→8s，频控空返回多等一会再试
     return []
 
 
@@ -165,11 +167,11 @@ def fetch_kline_tencent(code, market, start_date='2016-01-01', end_date='2026-12
 
     # 中间年份缺口校验：成立日之前的空段正常，首个有数据年份之后的空段都是缺口
     # （含末尾年份缺失——那会让数据看起来"没更新"而不是"缺历史"）。
-    # 限流会造成随机空段，先等待再补拉两轮；仍缺失则抛错，宁可当日不更新也不写残缺历史。
+    # 限流会造成随机空段，先等待再补拉三轮；仍缺失则抛错，宁可当日不更新也不写残缺历史。
     if all_klines and not all(got_years.values()):
         ok_years = [y for y, ok in got_years.items() if ok]
         gaps = [y for y in range(min(ok_years), end_year + 1) if not got_years.get(y, False)]
-        for wait in (5, 12):
+        for wait in (10, 30, 60):   # 2026-12-31 加固：补拉两轮 → 三轮，间隔拉长
             if not gaps:
                 break
             print(f'    ! {symbol} 中间年份缺口 {gaps}，等待 {wait}s 后补拉')

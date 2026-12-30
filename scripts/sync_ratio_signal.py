@@ -83,31 +83,38 @@ def quantize(v):
 
 
 def fetch_close(symbol, start, end):
-    """取不复权日线收盘价 {date: close}，多域名串行回退。"""
-    for domain in DOMAINS:
-        url = ('https://%s/appstock/app/fqkline/get?param=%s,day,%s,%s,640,'
-               % (domain, symbol, start, end))
-        try:
-            req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=20) as r:
-                j = json.loads(r.read().decode('utf-8'))
-            if j.get('code') != 0:
-                continue
-            inner = j.get('data', {}).get(symbol, {})
-            rows = inner.get('day') or inner.get('qfqday') or []
-            out = {}
-            for row in rows:
-                if isinstance(row, (list, tuple)) and len(row) >= 3:
-                    try:
-                        out[str(row[0])] = float(row[2])
-                    except (TypeError, ValueError):
-                        continue
-            if out:
-                vlog('%s <- %s，%d 条，末日 %s' % (symbol, domain, len(out), max(out)))
-                return out
-        except Exception as e:
-            vlog('%s @ %s 失败：%s' % (symbol, domain, type(e).__name__))
-        time.sleep(0.4)
+    """取不复权日线收盘价 {date: close}，多域名串行回退。
+
+    2026-12-31 加固：原实现只轮询一遍域名（间隔 0.4s），频控空返回即失败；
+    改为最多 3 轮、轮间退避 3s→12s，与其他策略的取数层保持一致。
+    """
+    for round_no in range(3):
+        for domain in DOMAINS:
+            url = ('https://%s/appstock/app/fqkline/get?param=%s,day,%s,%s,640,'
+                   % (domain, symbol, start, end))
+            try:
+                req = urllib.request.Request(url, headers=HEADERS)
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    j = json.loads(r.read().decode('utf-8'))
+                if j.get('code') != 0:
+                    continue
+                inner = j.get('data', {}).get(symbol, {})
+                rows = inner.get('day') or inner.get('qfqday') or []
+                out = {}
+                for row in rows:
+                    if isinstance(row, (list, tuple)) and len(row) >= 3:
+                        try:
+                            out[str(row[0])] = float(row[2])
+                        except (TypeError, ValueError):
+                            continue
+                if out:
+                    vlog('%s <- %s，%d 条，末日 %s' % (symbol, domain, len(out), max(out)))
+                    return out
+            except Exception as e:
+                vlog('%s @ %s 失败：%s' % (symbol, domain, type(e).__name__))
+            time.sleep(0.4)
+        if round_no < 2:
+            time.sleep(3.0 * (round_no + 1) ** 2)   # 轮间退避 3s → 12s
     return None
 
 

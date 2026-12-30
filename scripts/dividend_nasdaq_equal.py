@@ -111,7 +111,8 @@ def _ordered_domains():
 
 def _fetch_segment_tencent(symbol, start, end, adjust='qfq', retry=3):
     """腾讯行情单段日线。单次上限 640 条，故调用方按年分段。"""
-    for attempt in range(retry):
+    rounds = max(retry, 4)   # 2026-12-31 加固：分段重试 3 轮 → 4 轮
+    for attempt in range(rounds):
         for domain in _ordered_domains():
             url = (f'https://{domain}/appstock/app/fqkline/get'
                    f'?param={symbol},day,{start},{end},640,{adjust}')
@@ -126,8 +127,8 @@ def _fetch_segment_tencent(symbol, start, end, adjust='qfq', retry=3):
                     return klines
             except Exception:
                 continue
-        if attempt < retry - 1:
-            time.sleep(0.6 * (attempt + 1))
+        if attempt < rounds - 1:
+            time.sleep(min(20.0, 2.0 ** (attempt + 1)))  # 指数退避 2s→4s→8s
     return []
 
 
@@ -159,6 +160,13 @@ def _fetch_tencent_full(symbol, start_date, end_date, adjust):
     for year in range(start_year, end_year + 1):
         seg_start, seg_end = seg_range(year)
         klines = _fetch_segment_tencent(symbol, seg_start, seg_end, adjust)
+        if not klines and consecutive_empty >= 1:
+            # 2026-12-31 加固：熔断前长等待重拉一次。频控也会造成连续空段
+            # （12-28 sh512890 即如此，同轮其他策略取数正常），直接判定整体
+            # 不可用会白白停更一天；等 30s 让频控窗口过去再试，仍空才熔断。
+            print(f'    ! {symbol} 连续分段返回空，等待 30s 后重拉 {year} 段再判定')
+            time.sleep(30)
+            klines = _fetch_segment_tencent(symbol, seg_start, seg_end, adjust)
         if not klines:
             consecutive_empty += 1
             if consecutive_empty >= 2:
@@ -177,8 +185,8 @@ def _fetch_tencent_full(symbol, start_date, end_date, adjust):
             except (ValueError, IndexError):
                 continue
 
-    # 二次补拉：限流造成的随机空段，等待后再试两轮
-    for wait in (5, 12):
+    # 二次补拉：限流造成的随机空段，等待后再试三轮（2026-12-31 加固：间隔拉长）
+    for wait in (10, 30, 60):
         if not missing_years:
             break
         print(f'    ! {symbol} 首轮缺失年份 {missing_years}，等待 {wait}s 后补拉')
@@ -199,7 +207,7 @@ def _fetch_tencent_full(symbol, start_date, end_date, adjust):
 
     if missing_years:
         raise RuntimeError(
-            f'{symbol} 历史分段缺失年份 {missing_years}（首轮与两轮补拉均返回空），'
+            f'{symbol} 历史分段缺失年份 {missing_years}（首轮与三轮补拉均返回空），'
             f'回测起点会漂移、指标失真，本次中止以避免写入错误数据'
         )
     return rows
