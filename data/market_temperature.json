@@ -1,7 +1,7 @@
 {
   "schema": "market-temperature/v1",
-  "update_time": "2026/12/29",
-  "data_note": "2026-12-28 起市场温度改为全自动口径（v3）：蛋卷基金指数估值中心公开接口的各指数 PE 历史百分位等权平均，A股 28 个指数 36.09° / 港股 7 个指数 30.66° / 美股 2 个指数 30.38°，由云端日更自动取数发布，无需人工转录。标的池与此前望京博格 37/7/12 转录口径不同，数值不可直接拼接比较；口径切换首日 delta 记 0，后续为较上一自动采样点。「十年温度走势」折线为示意形态，真实采样点见 real_history / observations；历史转录点不回改。仅供研究教育，不构成投资建议。",
+  "update_time": "2026/12/30",
+  "data_note": "2026-12-29 起市场温度改为全自动口径（v3）：蛋卷基金指数估值中心公开接口的各指数 PE 历史百分位等权平均，A股 28 个指数 37.29° / 港股 7 个指数 31.47° / 美股 2 个指数 29.52°，由云端日更自动取数发布，无需人工转录。标的池与此前望京博格 37/7/12 转录口径不同，数值不可直接拼接比较；口径切换首日 delta 记 0，后续为较上一自动采样点。「十年温度走势」折线为示意形态，真实采样点见 real_history / observations；历史转录点不回改。仅供研究教育，不构成投资建议。",
   "method": {
     "name": "市场温度（自动 PE 分位等权法 v3）",
     "formula": "T = ( 1 / N ) × Σ pe_percentile_i × 100",
@@ -43,7 +43,7 @@
     "source_note": "v3 自动口径：蛋卷基金指数估值 PE 历史百分位等权。与望京博格转录口径（37/7/12）标的池不同，切换日数值跳变属口径差异，不是单日市场变化。"
   },
   "disclaimer": "本组件为研究与教育用途，不构成投资建议，不推荐任何标的、不给出买卖点或目标价、不承诺收益。当期值为蛋卷基金指数估值 PE 历史百分位的等权平均（自动取数），温度是估值位置的模糊刻度，不是点位预测；与历史转录口径标的池不同，不可直接拼接比较。",
-  "series_note": "history.series 为按原参考图轮廓重建的月频示意形态（非真实历史温度序列），仅用于折线可视化；真实采样点见 real_history / observations。2026-12-28 折线末点已同步为自动口径当期温度，口径切换处存在不连续。",
+  "series_note": "history.series 为按原参考图轮廓重建的月频示意形态（非真实历史温度序列），仅用于折线可视化；真实采样点见 real_history / observations。2026-12-29 折线末点已同步为自动口径当期温度，口径切换处存在不连续。",
   "markets": [
     {
       "id": "a_share",
@@ -51,8 +51,8 @@
       "short": "A股",
       "universe_label": "28个指数",
       "universe_count": 28,
-      "value": 36.09,
-      "delta": 0.0,
+      "value": 37.29,
+      "delta": 1.2,
       "strategy": "常温 · 持有观察",
       "color": "#e8a600",
       "liquid_dark": "#c98600",
@@ -191,7 +191,7 @@
           65.13,
           59.0,
           51.38,
-          36.09
+          37.29
         ]
       }
     },
@@ -201,8 +201,8 @@
       "short": "港股",
       "universe_label": "7个指数",
       "universe_count": 7,
-      "value": 30.66,
-      "delta": 0.0,
+      "value": 31.47,
+      "delta": 0.81,
       "strategy": "常温 · 持有观察",
       "color": "#17a398",
       "liquid_dark": "#0c837c",
@@ -341,7 +341,7 @@
           31.42,
           25.55,
           21.72,
-          30.66
+          31.47
         ]
       }
     },
@@ -351,9 +351,9 @@
       "short": "美股",
       "universe_label": "2个指数",
       "universe_count": 2,
-      "value": 30.38,
-      "delta": 0.0,
-      "strategy": "常温 · 持有观察",
+      "value": 29.52,
+      "delta": -0.86,
+      "strategy": "低温 · 可逐步买入",
       "color": "#5bae3f",
       "liquid_dark": "#3d8a28",
       "liquid_light": "#8ed05a",
@@ -491,12 +491,12 @@
           49.61,
           45.05,
           42.71,
-          30.38
+          29.52
         ]
       }
     }
   ],
-  "data_as_of": "2026-12-28 收盘（A股 2026-12-29 / 港股 2026-12-28 / 美股 2026-12-28）",
+  "data_as_of": "2026-12-29 收盘（A股 2026-12-30 / 港股 2026-12-29 / 美股 2026-12-29）",
   "source": {
     "publisher": "蛋卷基金指数估值中心（自动取数）",
     "vendor": "danjuanfunds.com/djapi/index_eva/dj",
@@ -721,39 +721,73 @@
       },
       "stats_note": "十年统计为旧转录口径标注，未随自动口径重算，仅保留展示。",
       "note": "蛋卷基金指数估值 PE 百分位等权；delta 为较上一自动采样点，首日记 0。"
+    },
+    {
+      "date": "2026-12-29",
+      "caliber": "danjuan_auto_v3",
+      "label": "12/29 收盘（自动 PE 分位口径 v3）",
+      "values": {
+        "a_share": 37.29,
+        "hk": 31.47,
+        "us": 29.52
+      },
+      "deltas": {
+        "a_share": 1.2,
+        "hk": 0.81,
+        "us": -0.86
+      },
+      "stats": {
+        "a_share": {
+          "mean": 46.52,
+          "ge50": 32,
+          "lt30": 9
+        },
+        "hk": {
+          "mean": 37.98,
+          "ge50": 26,
+          "lt30": 46
+        },
+        "us": {
+          "mean": 42.99,
+          "ge50": 5,
+          "lt30": 2
+        }
+      },
+      "stats_note": "十年统计为旧转录口径标注，未随自动口径重算，仅保留展示。",
+      "note": "蛋卷基金指数估值 PE 百分位等权；delta 为较上一自动采样点，首日记 0。"
     }
   ],
   "verification": {
-    "checked_at": "2026-12-28",
+    "checked_at": "2026-12-29",
     "rule": "上一自动采样点温度 + delta = 当日温度（首日 delta=0）",
     "results": {
       "a_share": {
         "prev": 36.09,
-        "delta": 0.0,
-        "expected": 36.09,
-        "actual": 36.09,
+        "delta": 1.2,
+        "expected": 37.29,
+        "actual": 37.29,
         "consistent": true
       },
       "hk": {
         "prev": 30.66,
-        "delta": 0.0,
-        "expected": 30.66,
-        "actual": 30.66,
+        "delta": 0.81,
+        "expected": 31.47,
+        "actual": 31.47,
         "consistent": true
       },
       "us": {
         "prev": 30.38,
-        "delta": 0.0,
-        "expected": 30.38,
-        "actual": 30.38,
+        "delta": -0.86,
+        "expected": 29.52,
+        "actual": 29.52,
         "consistent": true
       }
     },
-    "display_note": "2026-12-28 自动口径核对：A股 36.09° / 港股 30.66° / 美股 30.38°，覆盖 28/7/2 个指数。"
+    "display_note": "2026-12-29 自动口径核对：A股 37.29° / 港股 31.47° / 美股 29.52°，覆盖 28/7/2 个指数。"
   },
   "real_history": {
     "source": "wj-bogle-market-thermometer/data/temperature-history.json（真实取数存档）",
-    "note": "历史点为望京博格转录/技能存档；2026-12-28 起新增点为 v3 自动口径，与历史点存在口径差异，不回改、不平滑衔接。",
+    "note": "历史点为望京博格转录/技能存档；2026-12-29 起新增点为 v3 自动口径，与历史点存在口径差异，不回改、不平滑衔接。",
     "a": [
       [
         "2016-12-30",
@@ -1011,6 +1045,11 @@
       [
         "2026-12-28",
         36.09,
+        28
+      ],
+      [
+        "2026-12-29",
+        37.29,
         28
       ]
     ],
@@ -1314,19 +1353,24 @@
         "2026-12-28",
         30.66,
         7
+      ],
+      [
+        "2026-12-29",
+        31.47,
+        7
       ]
     ],
     "us": null,
     "us_note": "技能标的清单仅覆盖 A股 37 + 港股 7 共 44 个标的，不含美股 12 标的，故无真实历史序列；美股折线仍为示意形态。"
   },
-  "update_label": "自动 PE 分位口径 · 12/28 收盘",
+  "update_label": "自动 PE 分位口径 · 12/29 收盘",
   "price_percentile_probe": {
     "schema": "price-percentile-probe/v1",
-    "date": "2026-12-29",
+    "date": "2026-12-31",
     "vendor": "腾讯财经公开行情接口（周线，前复权优先）",
     "rule": "当前周收盘价在近十年周收盘序列中的百分位（中点法），等权平均 ×100；价格位置，非估值位置",
-    "a_share": 44.34,
-    "hk": 45.53,
+    "a_share": 45.33,
+    "hk": 47.85,
     "effective_coverage": {
       "a_share": 36,
       "hk": 6
@@ -1351,8 +1395,8 @@
       "rule": "PE(TTM) 十年分位等权（发布口径）"
     },
     "deviation_vs_reference": {
-      "a_share": -2.37,
-      "hk": 24.99
+      "a_share": -1.38,
+      "hk": 27.31
     },
     "deviation_note": "与 PE 分位发布口径显著偏离，属口径差异（价格分位在上涨后系统性偏高），两者不可比、不可互相替代。",
     "elapsed_sec": 0,
@@ -1361,11 +1405,11 @@
   },
   "auto_pe": {
     "schema": "auto-pe-percentile/v3",
-    "date": "2026-12-28",
+    "date": "2026-12-29",
     "market_dates": {
-      "a_share": "2026-12-29",
-      "hk": "2026-12-28",
-      "us": "2026-12-28"
+      "a_share": "2026-12-30",
+      "hk": "2026-12-29",
+      "us": "2026-12-29"
     },
     "coverage": {
       "a_share": {
@@ -1389,265 +1433,265 @@
         {
           "code": "SH000016",
           "name": "上证50",
-          "pe": 11.9394,
-          "pe_percentile": 90.08,
-          "date": "2026-12-29"
+          "pe": 12.121,
+          "pe_percentile": 92.84,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000010",
           "name": "上证180",
-          "pe": 12.252,
-          "pe_percentile": 83.72,
-          "date": "2026-12-29"
+          "pe": 12.4224,
+          "pe_percentile": 87.12,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000300",
           "name": "沪深300",
-          "pe": 13.1167,
-          "pe_percentile": 57.28,
-          "date": "2026-12-29"
+          "pe": 13.2793,
+          "pe_percentile": 61.48,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000852",
           "name": "中证1000",
-          "pe": 34.4734,
-          "pe_percentile": 29.44,
-          "date": "2026-12-29"
+          "pe": 34.1929,
+          "pe_percentile": 28.56,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000903",
           "name": "中证100",
-          "pe": 14.8908,
-          "pe_percentile": 80.12,
-          "date": "2026-12-29"
+          "pe": 15.0963,
+          "pe_percentile": 82.96,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000905",
           "name": "中证500",
-          "pe": 25.218,
-          "pe_percentile": 45.16,
-          "date": "2026-12-29"
+          "pe": 25.2433,
+          "pe_percentile": 45.36,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399001",
           "name": "深证成指",
-          "pe": 22.6903,
-          "pe_percentile": 17.84,
-          "date": "2026-12-29"
+          "pe": 22.7674,
+          "pe_percentile": 18.32,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399006",
           "name": "创业板",
-          "pe": 25.5435,
-          "pe_percentile": 2.88,
-          "date": "2026-12-29"
+          "pe": 25.5377,
+          "pe_percentile": 2.84,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399317",
           "name": "国证A指",
-          "pe": 18.6046,
-          "pe_percentile": 59.44,
-          "date": "2026-12-29"
+          "pe": 18.6729,
+          "pe_percentile": 60.12,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399330",
           "name": "深证100",
-          "pe": 16.9849,
-          "pe_percentile": 5.24,
-          "date": "2026-12-29"
+          "pe": 17.0981,
+          "pe_percentile": 5.76,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000827",
           "name": "中证环保",
-          "pe": 24.1707,
-          "pe_percentile": 29.6,
-          "date": "2026-12-29"
+          "pe": 24.5571,
+          "pe_percentile": 32.6,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000932",
           "name": "主要消费",
-          "pe": 28.8475,
-          "pe_percentile": 49.48,
-          "date": "2026-12-29"
+          "pe": 29.3216,
+          "pe_percentile": 51.88,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000978",
           "name": "医药100",
-          "pe": 27.9833,
-          "pe_percentile": 13.24,
-          "date": "2026-12-29"
+          "pe": 28.1148,
+          "pe_percentile": 14.32,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000989",
           "name": "全指可选",
-          "pe": 21.9337,
-          "pe_percentile": 31.04,
-          "date": "2026-12-29"
+          "pe": 22.0228,
+          "pe_percentile": 32.08,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000991",
           "name": "全指医药",
-          "pe": 28.0698,
-          "pe_percentile": 11.0,
-          "date": "2026-12-29"
+          "pe": 28.1832,
+          "pe_percentile": 11.6,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000993",
           "name": "全指信息",
-          "pe": 34.008,
-          "pe_percentile": 7.64,
-          "date": "2026-12-29"
+          "pe": 33.9041,
+          "pe_percentile": 7.44,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399396",
           "name": "国证食品",
-          "pe": 24.0053,
-          "pe_percentile": 28.24,
-          "date": "2026-12-29"
+          "pe": 24.4159,
+          "pe_percentile": 29.68,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399417",
           "name": "新能源车",
-          "pe": 16.4712,
-          "pe_percentile": 6.04,
-          "date": "2026-12-29"
+          "pe": 16.8672,
+          "pe_percentile": 8.04,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399812",
           "name": "养老产业",
-          "pe": 15.9643,
-          "pe_percentile": 20.68,
-          "date": "2026-12-29"
+          "pe": 16.1304,
+          "pe_percentile": 20.96,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399967",
           "name": "中证军工",
-          "pe": 52.0812,
-          "pe_percentile": 12.68,
-          "date": "2026-12-29"
+          "pe": 52.0086,
+          "pe_percentile": 12.52,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399971",
           "name": "中证传媒",
-          "pe": 31.946,
-          "pe_percentile": 35.04,
-          "date": "2026-12-29"
+          "pe": 31.9839,
+          "pe_percentile": 35.32,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399975",
           "name": "证券公司",
-          "pe": 11.7334,
-          "pe_percentile": 0.72,
-          "date": "2026-12-29"
+          "pe": 11.7169,
+          "pe_percentile": 0.56,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399986",
           "name": "中证银行",
-          "pe": 7.8948,
-          "pe_percentile": 98.28,
-          "date": "2026-12-29"
+          "pe": 8.0038,
+          "pe_percentile": 98.84,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399989",
           "name": "中证医疗",
-          "pe": 27.1891,
-          "pe_percentile": 11.52,
-          "date": "2026-12-29"
+          "pe": 27.2727,
+          "pe_percentile": 11.84,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399997",
           "name": "中证白酒",
-          "pe": 24.0765,
-          "pe_percentile": 31.8,
-          "date": "2026-12-29"
+          "pe": 24.6002,
+          "pe_percentile": 33.6,
+          "date": "2026-12-30"
         },
         {
           "code": "SZ399998",
           "name": "中证煤炭",
-          "pe": 18.0576,
-          "pe_percentile": 84.6,
-          "date": "2026-12-29"
+          "pe": 18.5125,
+          "pe_percentile": 86.4,
+          "date": "2026-12-30"
         },
         {
           "code": "CSI930652",
           "name": "中证电子",
-          "pe": 31.8737,
-          "pe_percentile": 16.44,
-          "date": "2026-12-29"
+          "pe": 31.7785,
+          "pe_percentile": 16.28,
+          "date": "2026-12-30"
         },
         {
           "code": "SH000170",
           "name": "50AH优选",
-          "pe": 9.6927,
-          "pe_percentile": 51.36,
-          "date": "2026-12-29"
+          "pe": 9.832,
+          "pe_percentile": 54.84,
+          "date": "2026-12-30"
         }
       ],
       "hk": [
         {
           "code": "HKHSI",
           "name": "恒生指数",
-          "pe": 10.1577,
-          "pe_percentile": 41.2,
-          "date": "2026-12-28"
+          "pe": 10.2127,
+          "pe_percentile": 42.72,
+          "date": "2026-12-29"
         },
         {
           "code": "HKHSCEI",
           "name": "国企指数",
-          "pe": 9.3483,
-          "pe_percentile": 63.72,
-          "date": "2026-12-28"
+          "pe": 9.3981,
+          "pe_percentile": 64.52,
+          "date": "2026-12-29"
         },
         {
           "code": "HKHSTECH",
           "name": "恒生科技",
-          "pe": 16.8551,
-          "pe_percentile": 2.37,
-          "date": "2026-12-29"
+          "pe": 16.944,
+          "pe_percentile": 2.43,
+          "date": "2026-12-30"
         },
         {
           "code": "HSFML25",
           "name": "香港大盘",
-          "pe": 8.8794,
-          "pe_percentile": 41.52,
-          "date": "2026-12-28"
+          "pe": 8.9199,
+          "pe_percentile": 42.84,
+          "date": "2026-12-29"
         },
         {
           "code": "SPHCMSHP",
           "name": "香港中小",
-          "pe": 15.6441,
-          "pe_percentile": 63.6,
-          "date": "2026-12-28"
+          "pe": 15.791,
+          "pe_percentile": 65.72,
+          "date": "2026-12-29"
         },
         {
           "code": "CSIH30533",
           "name": "中概互联50",
-          "pe": 13.2161,
-          "pe_percentile": 0.84,
-          "date": "2026-12-29"
+          "pe": 13.2793,
+          "pe_percentile": 0.88,
+          "date": "2026-12-30"
         },
         {
           "code": "CSIH11136",
           "name": "中国互联",
-          "pe": 15.034,
-          "pe_percentile": 1.4,
-          "date": "2026-12-28"
+          "pe": 14.9648,
+          "pe_percentile": 1.16,
+          "date": "2026-12-29"
         }
       ],
       "us": [
         {
           "code": "SP500",
           "name": "标普500",
-          "pe": 22.4982,
-          "pe_percentile": 23.0,
-          "date": "2026-12-28"
+          "pe": 22.408,
+          "pe_percentile": 22.68,
+          "date": "2026-12-29"
         },
         {
           "code": "NDX",
           "name": "纳指100",
-          "pe": 28.5308,
-          "pe_percentile": 37.76,
-          "date": "2026-12-28"
+          "pe": 28.3126,
+          "pe_percentile": 36.36,
+          "date": "2026-12-29"
         }
       ]
     },
