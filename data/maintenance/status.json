@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-30 00:30:38+0000",
+  "updated_at": "2026-12-31 00:26:52+0000",
   "overall": "WARN",
   "last_run": {
     "source": "ci",
@@ -11,10 +11,10 @@
       "security",
       "cert"
     ],
-    "duration_s": 4.0,
+    "duration_s": 8.6,
     "counts": {
-      "OK": 31,
-      "WARN": 3,
+      "OK": 32,
+      "WARN": 2,
       "FAIL": 0,
       "SKIP": 1
     },
@@ -30,12 +30,10 @@
       ]
     },
     "health": {
-      "status": "WARN",
+      "status": "OK",
       "checks": 16,
       "failed": [],
-      "warned": [
-        "UPDATE_WARNINGS: 上次日更 4 个环节未成功: ['无行业轮动', '多元配置', '红利低波+纳指等权', '价值成长轮动比值信号同步']"
-      ]
+      "warned": []
     },
     "deps": {
       "status": "WARN",
@@ -59,15 +57,6 @@
     }
   },
   "history": [
-    {
-      "at": "2026-12-14 08:18:36+0000",
-      "overall": "OK",
-      "source": "ci",
-      "statuses": {
-        "backup": "OK",
-        "cleanup": "OK"
-      }
-    },
     {
       "at": "2026-12-14 08:35:09+0000",
       "overall": "FAIL",
@@ -285,6 +274,18 @@
       "statuses": {
         "config": "WARN",
         "health": "WARN",
+        "deps": "WARN",
+        "security": "OK",
+        "cert": "OK"
+      }
+    },
+    {
+      "at": "2026-12-31 00:26:52+0000",
+      "overall": "WARN",
+      "source": "ci",
+      "statuses": {
+        "config": "WARN",
+        "health": "OK",
         "deps": "WARN",
         "security": "OK",
         "cert": "OK"
