@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-12-31 16:30:23",
+  "update_time": "2027-01-01 16:49:44",
   "etfs": {
     "512040": {
       "name": "价值ETF",
@@ -110,13 +110,13 @@
     },
     {
       "name": "多元配置(风险平价)",
-      "total_return": 126.63,
-      "annual_return": 8.7,
+      "total_return": 154.81,
+      "annual_return": 10.0,
       "max_drawdown": -24.44,
-      "sharpe": 0.532,
-      "calmar": 0.356,
-      "win_rate": 53.11,
-      "volatility": 13.68,
+      "sharpe": 0.614,
+      "calmar": 0.409,
+      "win_rate": 53.36,
+      "volatility": 13.85,
       "start_date": "2016-10-31",
       "end_date": "2026-12-31",
       "trading_days": 2472,
@@ -152,7 +152,7 @@
   "update_warnings": [
     {
       "stage": "无行业轮动",
-      "error": "RuntimeError: sh588080 中间年份缺口 [2023, 2024, 2025, 2026] 补拉失败，拒绝写入不完整历史（会导致回测起点漂移、指标失真）"
+      "error": "RuntimeError: sh512100 中间年份缺口 [2022, 2023, 2024, 2025] 补拉失败，拒绝写入不完整历史（会导致回测起点漂移、指标失真）"
     }
   ],
   "update_warnings_count": 1,
