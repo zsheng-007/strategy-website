@@ -30,7 +30,7 @@ WINDOWS = [
 ]
 
 STRATEGY_ORDER = [
-    'momentum', 'equal_weight', 'relative_strength',
+    'v4_composite', 'momentum', 'equal_weight', 'relative_strength',
     'no_industry', 'dividend_nasdaq_equal', 'multi_asset',
     'value_growth_rotation_2',
 ]

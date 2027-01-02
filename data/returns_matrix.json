@@ -1,5 +1,5 @@
 {
-  "update_time": "2027-01-01 16:49:44",
+  "update_time": "2027-01-02 05:59:29",
   "windows": [
     {
       "key": "d1",
@@ -27,6 +27,73 @@
     }
   ],
   "strategies": [
+    {
+      "strategy_type": "v4_composite",
+      "name": "V4复合策略",
+      "data_start": "2019-07-01",
+      "data_end": "2026-12-30",
+      "backtest": {
+        "total_return": 209.2,
+        "annual_return": 16.9,
+        "start_date": "2019-07-01",
+        "end_date": "2026-12-30",
+        "trading_days": 1822,
+        "max_drawdown": -16.15,
+        "sharpe": 1.151
+      },
+      "windows": {
+        "d1": {
+          "total_return": -0.25,
+          "annual_return": null,
+          "trading_days": 1,
+          "start_date": "2026-12-29",
+          "end_date": "2026-12-30",
+          "sufficient": true
+        },
+        "w1": {
+          "total_return": -0.26,
+          "annual_return": null,
+          "trading_days": 5,
+          "start_date": "2026-12-23",
+          "end_date": "2026-12-30",
+          "sufficient": true
+        },
+        "m1": {
+          "total_return": 0.46,
+          "annual_return": 5.69,
+          "trading_days": 21,
+          "start_date": "2026-12-01",
+          "end_date": "2026-12-30",
+          "sufficient": true
+        },
+        "q1": {
+          "total_return": -6.07,
+          "annual_return": -22.15,
+          "trading_days": 63,
+          "start_date": "2026-09-24",
+          "end_date": "2026-12-30",
+          "sufficient": true
+        },
+        "y1": {
+          "total_return": 0.3,
+          "annual_return": 0.3,
+          "trading_days": 252,
+          "start_date": "2025-12-16",
+          "end_date": "2026-12-30",
+          "sufficient": true
+        },
+        "y3": {
+          "total_return": 58.68,
+          "annual_return": 16.64,
+          "trading_days": 756,
+          "start_date": "2023-11-21",
+          "end_date": "2026-12-30",
+          "sufficient": true
+        }
+      },
+      "stale_days": 1,
+      "stale": false
+    },
     {
       "strategy_type": "momentum",
       "name": "动量轮动",

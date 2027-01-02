@@ -587,6 +587,13 @@ let REFRESH_TIMER = null;
 let charts = {};
 
 const STRATEGY_META = {
+  'v4_composite': {
+    name: 'V4复合策略', desc: 'A防守5层+B纳指2.5层+C机动2.5层（纳指/创业板50动量轮动）', color: '#e07a2f',
+    full: `<p><b>策略结构（V4，2026-12-31定版，2027-01-02上线，替换已退役的动量轮动）：</b>10层仓三仓制。A防守仓5层：红利低波ETF(512890)约27.8% + 黄金ETF(518880)约11.1% + 国债ETF(511010)约5.6% + 货币ETF(511880)约5.6%（内部比2.5:1:0.5:0.5）；B进攻仓2.5层（25%）纳指ETF固定比例；C机动仓2.5层（25%）在纳指ETF与创业板50ETF(159949)之间按12月（252交易日）动量全仓持有较强者，两者动量均为负时整仓转入A防守配比。</p>
+<p><b>调仓规则：</b>月度检查、月度再平衡。每月第一个交易日判定C机动仓指向（信号用前一交易日数据），各仓调回目标层数。参考基准为50%红利低波+50%标普500（月度再平衡），策略不能战胜基准则需要改进。</p>
+<p><b>溢价门控（实盘规则）：</b>纳指ETF场内溢价超过3%时禁止新买入，未买部分停货币ETF等待；执行标的在主要纳指ETF中选溢价最低者。本站净值为累计净值口径、月度再平衡近似，<b>不含纳指ETF场内溢价损益</b>，门控不进入回测净值，实盘执行结果会与信号净值有差距。</p>
+<p><b>回测口径：</b>2019-07起，东方财富累计净值（含分红再投资），起点归一化为1.00。规则手册回测（2019-07至2026-12）年化约16.8%、波动约12.5%、夏普约1.18、最大回撤约-16.2%；本站指标由净值序列统一反算，起止日与手册略有差异，数字以卡片为准。</p>
+<p style="color:#f59e0b;"><b>风险提示：</b>C指向纳指时B+C合计5层纳指，单一资产集中度高；样本期纳指为全球最强资产之一，回测带顺风成分；2015年创业板崩盘不在样本内（159949于2017年成立），真实尾部风险深于回测回撤。本策略为研究/模拟用途，不构成投资建议、不承诺收益。</p>` },
   'momentum': {
     name: '动量轮动', desc: '过去4周动量最强的ETF满仓持有', color: '#ff6b6b',
     full: `<p><b>策略原理：</b>经典截面动量策略。每周计算候选池内所有ETF过去4周（20个交易日）的涨幅，始终满仓持有动量最强的1只ETF，每周调仓时切换到新的榜首。</p>
@@ -853,9 +860,9 @@ function renderOverview() {
 
   const obn = document.getElementById('overviewBoundaryNote');
   if (obn && window.PB) {
-    const d0 = STRATEGY_DATA['momentum'];
+    const d0 = STRATEGY_DATA['equal_weight'];
     const dts = (d0 && d0.nav) ? d0.nav.map(x => x.date) : [];
-    obn.innerHTML = window.PB.note('momentum', dts) +
+    obn.innerHTML = window.PB.note('equal_weight', dts) +
       '｜发布日期与边界交易日口径见 <code>config/publish_boundaries.json</code>';
   }
   document.getElementById('updateTime').textContent = SUMMARY.update_time;
@@ -1139,6 +1146,7 @@ function renderAllDetails() {
       no_industry: '信号触发调仓', multi_asset: '月频再平衡',
       value_growth_rotation_2: '日频信号 / T+1',
       dividend_nasdaq_equal: '半年再平衡（6月/12月）',
+      v4_composite: '月频再平衡（C机动仓动量月检）',
       equal_weight: '季频再平衡（3/6/9/12月）'
     };
     const freq = freqMap[stype] || (stype.includes('industry') ? '周频轮动' : '周频调仓');
@@ -1594,16 +1602,16 @@ function renderCompare() {
   // 避免给 6+ 条曲线各叠一条金色线造成图例与视觉混乱；单个策略的两段样式见各详情页。
   let compareMarkers = null;
   if (window.PB) {
-    compareMarkers = window.PB.markers(dates, 'momentum');
+    compareMarkers = window.PB.markers(dates, 'equal_weight');
     if (series[0]) {
       if (compareMarkers.markLine) series[0].markLine = compareMarkers.markLine;
       if (compareMarkers.markArea) series[0].markArea = compareMarkers.markArea;
     }
     const n = document.getElementById('compareBoundaryNote');
-    if (n) n.innerHTML = window.PB.note('momentum', dates) +
+    if (n) n.innerHTML = window.PB.note('equal_weight', dates) +
       '<br>多策略共图以站点发布日为统一分界；各策略自身的两段走势样式见「策略详情」。';
     const dn = document.getElementById('drawdownBoundaryNote');
-    if (dn) dn.innerHTML = window.PB.note('momentum', dates);
+    if (dn) dn.innerHTML = window.PB.note('equal_weight', dates);
   }
   const oldCmp = echarts.getInstanceByDom(document.getElementById('compareChart'));
   if (oldCmp) oldCmp.dispose();

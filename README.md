@@ -115,7 +115,8 @@ strategy-website/
 │   ├── validation/
 │   │   └── style_index_long_sample.json  # 成长100/价值100 长样本：周频 vs 季频
 │   ├── strategies/
-│   │   ├── momentum.json       # 动量轮动净值数据
+│   │   ├── v4_composite.json   # V4复合策略净值数据（2027-01-02上线，替换动量轮动）
+│   │   ├── momentum.json       # 动量轮动净值数据（已下架，数据保留）
 │   │   ├── equal_weight.json   # 等权再平衡净值数据（季频调仓）
 │   │   ├── dividend_nasdaq_equal.json  # 红利低波+纳指等权（半年再平衡）
 │   │   └── relative_strength.json  # 相对强弱策略净值数据（已下架，数据保留）
@@ -129,6 +130,7 @@ strategy-website/
 │   ├── sync_temperature.py     # 温度计公开数据源云端同步（增量写回 + 严格校验）
 │   ├── dividend_nasdaq_equal.py  # 红利低波+纳指等权回测（纯标准库，独立数据源）
 │   ├── dividend_nasdaq_daily.py  # 该策略的日更入口
+│   ├── v4_composite.py         # V4复合策略回测（累计净值口径，含日更入口 run_daily）
 │   ├── probe_sources.py        # 行情源可用性探测（定位 WAF/限流，不写数据）
 │   ├── style_index_long_sample.py  # 风格指数长样本验证（周频 vs 季频，不写 strategies）
 │   ├── metrics_from_nav.py     # 指标唯一口径

@@ -28,7 +28,7 @@ DATA_DIR = os.path.join(BASE_DIR, 'data')
 STRATEGY_DIR = os.path.join(DATA_DIR, 'strategies')
 
 STRATEGY_KEYS = [
-    'momentum', 'equal_weight', 'relative_strength',
+    'v4_composite', 'momentum', 'equal_weight', 'relative_strength',
     'no_industry', 'dividend_nasdaq_equal', 'multi_asset',
     'value_growth_rotation_2',
 ]

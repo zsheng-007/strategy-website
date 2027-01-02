@@ -32,6 +32,7 @@ from backtest import (
 import multi_asset
 import no_industry
 import dividend_nasdaq_daily
+import v4_composite
 
 # 推送通知配置（通过环境变量传入，避免硬编码）
 # 支持企业微信机器人 / 钉钉机器人 / 飞书机器人 / 自定义webhook
@@ -122,7 +123,7 @@ def check_rebalance_and_notify(prices, positions_dict, all_metrics):
     lines.append("**各策略最新持仓**:")
     lines.append("")
 
-    for name, stype, _ in [('动量轮动', 'momentum', None), ('等权再平衡', 'equal_weight', None), ('相对强弱动态配比', 'relative_strength', None), ('价值成长轮动2', 'value_growth_rotation_2', None), ('无行业轮动(小白兔)', 'no_industry', None), ('多元配置(风险平价)', 'multi_asset', None)]:
+    for name, stype, _ in [('等权再平衡', 'equal_weight', None), ('相对强弱动态配比', 'relative_strength', None), ('价值成长轮动2', 'value_growth_rotation_2', None), ('无行业轮动(小白兔)', 'no_industry', None), ('多元配置(风险平价)', 'multi_asset', None)]:
         positions = positions_dict.get(stype)
         if positions is not None and len(positions) > 0:
             latest_pos = positions.iloc[-1]
@@ -196,8 +197,10 @@ def main():
 
     # 3. 重新运行策略回测（全量计算，确保一致性）
     print("\n=== 更新策略净值 ===")
+    # 动量轮动已于 2027-01-02 末位淘汰下架、由 V4 复合策略替换：
+    # 不再日更重算（data/strategies/momentum.json 保留作历史记录，
+    # summary/矩阵仍登记该文件以满足一致性审计，前端按 registry 过滤展示）。
     strategies = [
-        ('动量轮动', 'momentum', strategy_momentum_rotation),
         ('等权再平衡', 'equal_weight', strategy_equal_weight),
         ('相对强弱动态配比', 'relative_strength', strategy_relative_strength),
     ]
@@ -282,6 +285,20 @@ def main():
             record_skip('红利低波+纳指等权', 'run_daily 未返回 metrics')
     except Exception as e:
         record_failure('红利低波+纳指等权', e)
+
+    # 3.8 V4 复合策略（2027-01-02 上线替换动量轮动；累计净值口径，独立数据源）
+    print("\n  计算V4复合策略...")
+    try:
+        v4_metrics = v4_composite.run_daily()
+        if v4_metrics:
+            v4_metrics['strategy_type'] = 'v4_composite'
+            all_metrics.append(v4_metrics)
+            print(f"    -> 已更新: v4_composite.json "
+                  f"({v4_metrics.get('start_date')} ~ {v4_metrics.get('end_date')})")
+        else:
+            record_skip('V4复合策略', 'run_daily 未返回 metrics')
+    except Exception as e:
+        record_failure('V4复合策略', e)
 
     # 4.4 价值成长轮动 · 比值信号与净值同步（2026-12-18 起接入自动更新）
     #     脚本用与历史回测完全同一的状态机，把新交易日同时追加到
