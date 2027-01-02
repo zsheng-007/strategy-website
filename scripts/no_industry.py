@@ -106,6 +106,12 @@ STRATEGY_DIR = os.path.join(OUTPUT_DIR, 'strategies')
 # ============================================================
 # 数据获取
 # ============================================================
+
+def _today_cst():
+    """当前北京时间日期（YYYY-MM-DD）。GitHub runner 为 UTC，固定用 UTC+8 避免跨日错位。"""
+    from datetime import timezone as _tz, timedelta as _td
+    return datetime.now(_tz(_td(hours=8))).strftime('%Y-%m-%d')
+
 def _normalize_klines(klines, width=6):
     """把接口返回的K线行统一成 width 列（date, open, close, high, low, volume）。
 
@@ -161,11 +167,41 @@ def _fetch_etf_segment(symbol, start_date, end_date, domains, retry=2):
             time.sleep(0.8)
         if i < rounds - 1:
             time.sleep(min(20.0, 2.0 ** (i + 1)))  # 指数退避 2s→4s→8s，频控空返回多等一会再试
+    # fqkline 在 GitHub runner 上会对部分分段持续返回空（2026-12-31 / 2027-01-01 的
+    # sh588080、sh512100 即如此，补拉三轮仍为空）。改用同属腾讯、同为前复权的
+    # newfqkline 接口兜底：它按 end_date 往前返回最多 640 条，截取本分段区间即可。
+    kl = _fetch_newfqkline_segment(symbol, start_date, end_date, domains)
+    if kl:
+        return kl
     return []
 
 
-def fetch_etf_data(code, market, start_date='2016-01-01', end_date='2026-12-31', retry=3):
+def _fetch_newfqkline_segment(symbol, start_date, end_date, domains):
+    """newfqkline 兜底：返回 [start_date, end_date] 内的前复权K线（6列），失败返回 []。"""
+    for domain in _ordered_domains(domains):
+        url = (f'https://{domain}/appstock/app/newfqkline/get'
+               f'?param={symbol},day,{start_date},{end_date},640,qfq')
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=20)
+            data = r.json()
+            if data.get('code') != 0:
+                continue
+            inner = data.get('data', {}).get(symbol, {})
+            klines = inner.get('qfqday', []) or inner.get('day', [])
+            rows = [row for row in _normalize_klines(klines)
+                    if isinstance(row[0], str) and start_date <= row[0] <= end_date]
+            if rows:
+                print(f'    ~ {symbol} {start_date}~{end_date} 改由 newfqkline 兜底取得 {len(rows)} 条')
+                return rows
+        except Exception:
+            continue
+    return []
+
+
+def fetch_etf_data(code, market, start_date='2016-01-01', end_date=None, retry=3):
     """拉取ETF日线（分段拉取突破单次640条上限，支持2016年至今约10年历史）"""
+    if end_date is None:
+        end_date = _today_cst()   # 原硬编码 '2026-12-31'，跨年后会截断新交易日
     symbol = f'{market}{code}'
     # 三域名 fallback（同属腾讯 fqkline 接口，口径完全一致，均为前复权）：
     #   proxy.finance.qq.com/ifzqgtimg（海外 runner 曾不可达）
@@ -234,6 +270,7 @@ def fetch_all_data():
     print("拉取ETF池数据（小白兔无行业策略）...")
     print("=" * 60)
     etf_data = {}
+    missing = []
     for code, info in ETF_POOL.items():
         df = fetch_etf_data(code, info['market'])
         if df is not None and len(df) >= 200:
@@ -241,6 +278,11 @@ def fetch_all_data():
             print(f"  ✓ {info['name']}({code}): {len(df)}条")
         else:
             print(f"  ✗ {info['name']}({code}): 数据不足({len(df) if df is not None else 0}条)")
+            missing.append(f"{info['name']}({code})")
+    # 池内标的整体缺失时若继续回测，等于换了一个 ETF 池重算全历史，
+    # 会改写既有净值（2026-12-30 曾有 6 只取数为空仍照常写入）。宁可当日不更新。
+    if missing:
+        raise RuntimeError(f"ETF池数据缺失 {missing}，拒绝用不完整的池子重算历史")
     return etf_data
 
 
