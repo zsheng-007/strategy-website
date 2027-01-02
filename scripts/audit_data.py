@@ -192,6 +192,37 @@ def main():
             issue('MATRIX_STALE', f"[matrix.{x['strategy_type']}] stale 标注与截止日不符")
     ok(f'returns_matrix: {len(rm_by)} 策略 × 6 窗口全部由 nav 校验通过；最新日 {latest}')
 
+    # ---- 策略注册表（在架 / 下架 / 待淘汰）----
+    print('\n---- 策略注册表 ----')
+    reg_path = os.path.join(DATA, 'strategy_registry.json')
+    if os.path.exists(reg_path):
+        reg = load('data/strategy_registry.json')
+        regs = reg.get('strategies') or {}
+        allowed_status = ('active', 'retired')
+        allowed_watch = ('pending_retirement',)
+        for k, r in regs.items():
+            if k not in infos:
+                issue('REGISTRY_UNKNOWN', f'[registry.{k}] 登记了不存在的策略')
+            st = r.get('status')
+            if st not in allowed_status:
+                issue('REGISTRY_STATUS', f'[registry.{k}] status={st} 不在允许值 {allowed_status}')
+            ws = r.get('watch_status')
+            if ws is not None and ws not in allowed_watch:
+                issue('REGISTRY_WATCH', f'[registry.{k}] watch_status={ws} 不在允许值 {allowed_watch}')
+            if ws == 'pending_retirement' and st != 'active':
+                issue('REGISTRY_WATCH', f'[registry.{k}] 待淘汰标记只能用于 status=active 的在架策略（当前 {st}）')
+            if ws == 'pending_retirement' and not r.get('reason'):
+                issue('REGISTRY_WATCH', f'[registry.{k}] 待淘汰标记缺少 reason 判定依据')
+        active_n = sum(1 for k in infos if (regs.get(k) or {}).get('status', 'active') != 'retired')
+        pending = [k for k, r in regs.items() if r.get('watch_status') == 'pending_retirement']
+        min_active = (reg.get('policy') or {}).get('min_active')
+        if isinstance(min_active, int) and active_n < min_active:
+            warn('REGISTRY_MIN_ACTIVE', f'在架策略 {active_n} 个，低于 policy.min_active={min_active}')
+        ok(f'策略注册表: 登记 {len(regs)} 个 / 在架 {active_n} 个 / 待淘汰 {len(pending)} 个'
+           + (f'（{", ".join(pending)}）' if pending else ''))
+    else:
+        warn('REGISTRY_MISSING', '缺 data/strategy_registry.json（前端降级为全部启用）')
+
     # ---- 基准文件与图表日期对齐 ----
     print('\n---- 基准与图表对齐 ----')
     html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()

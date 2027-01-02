@@ -775,6 +775,29 @@ function isRetired(stype) {
   return r.status === 'retired';
 }
 
+// 待淘汰标记：watch_status === 'pending_retirement' 且 status 仍为 active 的策略，
+// 继续按在架策略展示（参与图表、对比与排名），仅额外显示「待淘汰」徽标与判定依据。
+function pendingRetirement(stype) {
+  const r = (REGISTRY && REGISTRY.strategies && REGISTRY.strategies[stype]) || {};
+  if (r.status === 'retired' || r.watch_status !== 'pending_retirement') return null;
+  return r;
+}
+
+function pendingBadge(stype) {
+  const r = pendingRetirement(stype);
+  if (!r) return '';
+  const label = r.watch_label || '待淘汰';
+  const title = [r.flagged_at ? `标记日期：${r.flagged_at}` : '', r.reason || ''].filter(Boolean).join(' ｜ ')
+    .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<span class="badge" style="background:rgba(239,68,68,0.16);color:#f87171;border:1px solid rgba(239,68,68,0.45);" title="${title}">${label}</span>`;
+}
+
+function pendingNote(stype) {
+  const r = pendingRetirement(stype);
+  if (!r) return '';
+  return `<div class="note" style="border-left:3px solid #f87171;">⚠️ <b style="color:#f87171;">${r.watch_label || '待淘汰'}</b>（${r.flagged_at || '--'}）${r.flagged_by ? ` ｜ ${r.flagged_by}` : ''}：${r.reason || ''}${r.review_condition ? `<br>🔎 复核条件：${r.review_condition}` : ''}</div>`;
+}
+
 function retiredList() {
   const out = [];
   for (const k of Object.keys(STRATEGY_META)) {
@@ -893,7 +916,7 @@ function renderOverview() {
           <h3 class="card-title">${s.name}</h3>
           <div class="card-subtitle">${meta.desc || ''}</div>
         </div>
-        <span class="badge">${s.trading_days}交易日</span>
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">${pendingBadge(s.strategy_type)}<span class="badge">${s.trading_days}交易日</span></span>
       </div>
       <div class="metrics-grid">
         <div class="metric">
@@ -1145,9 +1168,10 @@ function renderAllDetails() {
     <div class="card" id="detail-${stype}" style="border-top:3px solid ${meta.color};">
       <div class="detail-header">
         <h3 class="card-title" style="color:${meta.color};">${m.name}</h3>
-        <span class="badge gold">${freq}</span>
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">${pendingBadge(stype)}<span class="badge gold">${freq}</span></span>
       </div>
       <div class="card-subtitle">${meta.desc || ''}</div>
+      ${pendingNote(stype)}
       <div class="note">📅 回测区间：${m.start_date} ~ ${m.end_date}（${m.trading_days}个交易日）｜ 当前持仓：<b>${fmtCurrentHolding(data)}</b></div>
       <div class="note" style="border-left:3px solid #d4af37;">${window.PB ? window.PB.note(stype, (data.nav || []).map(x => x.date)) : ''}</div>
       <div class="metrics-grid">
