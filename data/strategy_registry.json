@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-05 11:05:00+0800",
+  "updated_at": "2027-01-02 11:40:00+0800",
   "policy": {
     "rule": "末位淘汰",
     "dims": [
@@ -19,7 +19,84 @@
   },
   "strategies": {
     "momentum": {
-      "status": "active"
+      "status": "active",
+      "watch_status": "pending_retirement",
+      "watch_label": "待淘汰",
+      "flagged_at": "2027-01-02",
+      "flagged_by": "末位淘汰（自动判定，待人工确认）",
+      "reason": "待淘汰：在 6 个在架候选的 4 个判定维度中全部垫底（垫底 4 次），综合名次和 24 为全部候选中最差；年化收益 -6.83%、夏普比率 -0.092、最大回撤 -49.49%、近一年收益 -8.34% 均为在架策略中最低。仅标记为待淘汰，status 保持 active，策略继续在架展示，是否正式下架待人工确认。",
+      "evidence": {
+        "matrix_update_time": "2027-01-01 16:49:44",
+        "latest_data_date": "2026-12-31",
+        "backtest_annual_return": -6.83,
+        "backtest_sharpe": -0.092,
+        "backtest_max_drawdown": -49.49,
+        "y1_total_return": -8.34,
+        "total_return": -8.72,
+        "worst_count": 4,
+        "dims_ranked": 4,
+        "rank_sum": 24,
+        "trading_days": 325,
+        "candidates": [
+          "momentum",
+          "equal_weight",
+          "multi_asset",
+          "value_growth_rotation_2",
+          "dividend_nasdaq_equal",
+          "no_industry"
+        ],
+        "ranks": {
+          "momentum": {
+            "annual_return": 6,
+            "sharpe": 6,
+            "max_drawdown": 6,
+            "y1": 6,
+            "worst_count": 4,
+            "rank_sum": 24
+          },
+          "equal_weight": {
+            "annual_return": 5,
+            "sharpe": 5,
+            "max_drawdown": 3,
+            "y1": 4,
+            "worst_count": 0,
+            "rank_sum": 17
+          },
+          "multi_asset": {
+            "annual_return": 4,
+            "sharpe": 4,
+            "max_drawdown": 2,
+            "y1": 5,
+            "worst_count": 0,
+            "rank_sum": 15
+          },
+          "value_growth_rotation_2": {
+            "annual_return": 2,
+            "sharpe": 3,
+            "max_drawdown": 4,
+            "y1": 3,
+            "worst_count": 0,
+            "rank_sum": 12
+          },
+          "dividend_nasdaq_equal": {
+            "annual_return": 3,
+            "sharpe": 2,
+            "max_drawdown": 1,
+            "y1": 2,
+            "worst_count": 0,
+            "rank_sum": 8
+          },
+          "no_industry": {
+            "annual_return": 1,
+            "sharpe": 1,
+            "max_drawdown": 5,
+            "y1": 1,
+            "worst_count": 0,
+            "rank_sum": 8
+          }
+        }
+      },
+      "review_condition": "人工确认后可正式下架（status 改为 retired）；若策略逻辑修订或参数重定后重新回测，且在同口径下不再末位，可撤销待淘汰标记。"
     },
     "equal_weight": {
       "status": "active"
@@ -68,6 +145,12 @@
       "action": "add",
       "strategy_type": "dividend_nasdaq_equal",
       "reason": "新增「红利低波+纳指等权(半年再平衡)」策略：512890 与 513100 各 50%，每年6月/12月最后交易日再平衡。"
+    },
+    {
+      "at": "2027-01-02",
+      "action": "flag_pending_retirement",
+      "strategy_type": "momentum",
+      "reason": "末位淘汰判定：动量轮动在 4 个维度全部垫底（垫底 4 次），综合名次和 24 最差，标记为「待淘汰」，status 保持 active，待人工确认是否下架。"
     }
   ]
 }
