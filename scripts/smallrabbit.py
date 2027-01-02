@@ -97,6 +97,12 @@ STRATEGY_DIR = os.path.join(OUTPUT_DIR, 'strategies')
 _PREFERRED_DOMAIN = []
 
 
+
+def _today_cst():
+    """当前北京时间日期（YYYY-MM-DD）。GitHub runner 为 UTC，固定用 UTC+8 避免跨日错位。"""
+    from datetime import timezone as _tz, timedelta as _td
+    return datetime.now(_tz(_td(hours=8))).strftime('%Y-%m-%d')
+
 def _ordered_domains(domains):
     if _PREFERRED_DOMAIN and _PREFERRED_DOMAIN[0] in domains:
         p = _PREFERRED_DOMAIN[0]
@@ -132,8 +138,10 @@ def _fetch_etf_segment(symbol, start_date, end_date, domains, retry=2):
     return []
 
 
-def fetch_etf_data(code, market, start_date='2016-01-01', end_date='2026-12-31', retry=3):
+def fetch_etf_data(code, market, start_date='2016-01-01', end_date=None, retry=3):
     """拉取ETF日线（分段拉取突破单次640条上限，支持2016年至今约10年历史）"""
+    if end_date is None:
+        end_date = _today_cst()   # 原硬编码 '2026-12-31'，跨年后会截断新交易日
     symbol = f'{market}{code}'
     # 三域名 fallback（同属腾讯 fqkline 接口，口径完全一致，均为前复权）：
     #   proxy.finance.qq.com/ifzqgtimg（海外 runner 曾不可达）

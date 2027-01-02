@@ -28,7 +28,7 @@ import os
 import sys
 import time
 import urllib.request
-from datetime import datetime, date
+from datetime import datetime, date, timedelta, timezone
 
 # ============================================================
 # 策略参数配置
@@ -58,7 +58,7 @@ REBALANCE_FREQ = '半年（每年6月/12月最后一个交易日）'
 TRANSACTION_COST = 0.001      # 单边 0.1%
 INITIAL_CAPITAL = 1_000_000.0
 START_DATE = '2019-01-01'     # 实际起点受 512890 成立日（2019-01-18）约束
-END_DATE = '2026-12-31'
+END_DATE = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d')  # 原硬编码 '2026-12-31'，跨年后会截断新交易日
 
 HEADERS = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
 # 三个域名同属腾讯 fqkline 接口，返回口径完全一致（qfqday 前复权），

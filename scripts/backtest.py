@@ -63,6 +63,12 @@ BENCHMARK_DIR = os.path.join(OUTPUT_DIR, 'benchmarks')
 # ============================================================
 # 数据获取 - 腾讯行情API
 # ============================================================
+
+def _today_cst():
+    """当前北京时间日期（YYYY-MM-DD）。GitHub runner 为 UTC，固定用 UTC+8 避免跨日错位。"""
+    from datetime import timezone as _tz, timedelta as _td
+    return datetime.now(_tz(_td(hours=8))).strftime('%Y-%m-%d')
+
 def _normalize_klines(klines, width=6):
     """把接口返回的K线行统一成 width 列（date, open, close, high, low, volume）。
 
@@ -127,7 +133,7 @@ def _fetch_kline_segment(symbol, start_date, end_date, adjust, domains, retry=2)
     return []
 
 
-def fetch_kline_tencent(code, market, start_date='2016-01-01', end_date='2026-12-31',
+def fetch_kline_tencent(code, market, start_date='2016-01-01', end_date=None,
                         adjust='qfq', retry=3):
     """从腾讯API获取日K线数据（分段拉取，突破单次640条上限）
 
@@ -137,6 +143,8 @@ def fetch_kline_tencent(code, market, start_date='2016-01-01', end_date='2026-12
     腾讯API单次最多返回640条日线（约2.5年），因此按自然年分段请求后拼接去重，
     可获取从2016年至今约10年的完整历史，以支持"近三年"等长周期窗口统计。
     """
+    if end_date is None:
+        end_date = _today_cst()   # 原硬编码 '2026-12-31'，跨年后会截断新交易日
     if market == 'us':
         symbol = code  # 美股code本身就是完整symbol（如us.INX）
     else:
